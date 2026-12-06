@@ -1,0 +1,315 @@
+/* ============ IKS Kundur Mart – app.js (kedai) ============ */
+
+const PRODUK_CONTOH = [
+  { id: 'c1', nama: 'Dodol Pandan', kategori: 'Dodol & Wajik', harga: 15, berat_g: 500, stok: '', keterangan: 'Dodol dikacau lama dalam kawah, lemak manis dengan aroma pandan.' },
+  { id: 'c2', nama: 'Wajik Pulut', kategori: 'Dodol & Wajik', harga: 13, berat_g: 400, stok: '', keterangan: 'Pulut dimasak dengan gula melaka dan santan pekat.' },
+  { id: 'c3', nama: 'Kuih Baulu Gebu', kategori: 'Kuih', harga: 12, berat_g: 300, stok: '', keterangan: 'Baulu dibakar dalam acuan tembaga, rangup luar lembut dalam.' },
+  { id: 'c4', nama: 'Kuih Sirat', kategori: 'Kuih', harga: 10, berat_g: 250, stok: '', keterangan: 'Kuih sirat manis bergula, sesuai dengan teh panas.' },
+  { id: 'c5', nama: 'Kuih Denderam', kategori: 'Kuih', harga: 12, berat_g: 300, stok: '', keterangan: 'Denderam gula melaka, manis lekat di hati.' },
+  { id: 'c6', nama: 'Kuih Goyang', kategori: 'Kuih', harga: 9, berat_g: 200, stok: '', keterangan: 'Kuih goyang rangup nipis, digoreng satu persatu.' },
+  { id: 'c7', nama: 'Kuih Bakar', kategori: 'Kuih', harga: 14, berat_g: 450, stok: '', keterangan: 'Kuih bakar lembut berlemak, wangi telur dan santan.' },
+  { id: 'c8', nama: 'Crispy Pegaga', kategori: 'Kerepek & Crispy', harga: 10, berat_g: 150, stok: '', keterangan: 'Daun pegaga bersalut tepung, rangup dan sedikit pedas.' },
+  { id: 'c9', nama: 'Crispy Peria', kategori: 'Kerepek & Crispy', harga: 10, berat_g: 150, stok: '', keterangan: 'Peria hiris nipis, rangup tanpa rasa pahit yang kuat.' },
+  { id: 'c10', nama: 'Kerepek Ubi Pedas', kategori: 'Kerepek & Crispy', harga: 8, berat_g: 250, stok: '', keterangan: 'Kerepek ubi kayu bersalut cili, pedas manis.' }
+].map(p => Object.assign(p, { aktif: true, gambar: '' }));
+
+const TETAPAN_CONTOH = { nama_kedai: IKS.NAMA, whatsapp: '', qr_url: '', sm_pertama: 8, sm_tambahan: 3, ss_pertama: 15, ss_tambahan: 6, pos_percuma: 0 };
+
+const S = {
+  produk: [], tetapan: TETAPAN_CONTOH, contoh: true, kategori: 'Semua',
+  troli: {}, pelanggan: {}, bukti: '', menghantar: false
+};
+
+/* ---------------- Mula ---------------- */
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('[data-alamat]').forEach(el => { el.textContent = IKS.ALAMAT; });
+  document.querySelectorAll('[data-waktu]').forEach(el => { el.innerHTML = IKS.WAKTU.map(esc).join('<br>'); });
+  document.querySelectorAll('[data-maps]').forEach(el => { el.href = IKS.MAPS; });
+  document.getElementById('tahun').textContent = new Date().getFullYear();
+  document.getElementById('btnTroli').onclick = bukaTroli;
+  document.getElementById('barBtn').onclick = bukaTroli;
+  try { S.troli = JSON.parse(ambil('iks_troli', true) || '{}') || {}; } catch (e) { S.troli = {}; }
+  try { S.pelanggan = JSON.parse(ambil('iks_pelanggan', true) || '{}') || {}; } catch (e) { S.pelanggan = {}; }
+  muat();
+});
+
+async function muat() {
+  let ralat = '';
+  if (adaApi()) {
+    try {
+      const j = await api('produk');
+      S.tetapan = Object.assign({}, TETAPAN_CONTOH, j.tetapan || {});
+      if (j.produk && j.produk.length) { S.produk = j.produk; S.contoh = false; }
+    } catch (e) { ralat = e.message; }
+  }
+  if (S.contoh) S.produk = PRODUK_CONTOH;
+  if (S.tetapan.nama_kedai) document.querySelectorAll('[data-nama]').forEach(el => { el.textContent = S.tetapan.nama_kedai; });
+  const notis = document.getElementById('notis');
+  notis.innerHTML = ralat ? ralatHtml('Produk tidak dapat dimuatkan: ' + ralat)
+    : S.contoh ? '<div class="notis">Produk di bawah ialah <b>contoh</b> sahaja. Senarai sebenar akan dipaparkan tidak lama lagi.</div>' : '';
+  const percuma = Number(S.tetapan.pos_percuma) || 0;
+  if (percuma > 0) document.getElementById('infoPos').textContent = 'Pos PERCUMA untuk belian ' + rm(percuma) + ' ke atas. Pos ke seluruh Malaysia.';
+  // buang item troli yang sudah tiada
+  Object.keys(S.troli).forEach(id => { if (!cari(id)) delete S.troli[id]; });
+  simpanTroli();
+  lukisKategori(); lukisGrid();
+}
+
+function cari(id) { return S.produk.filter(p => String(p.id) === String(id))[0]; }
+function habis(p) { return p.stok !== '' && p.stok != null && Number(p.stok) <= 0; }
+function maksQty(p) { return p.stok !== '' && p.stok != null ? Math.max(0, Number(p.stok)) : 99; }
+
+/* ---------------- Senarai produk ---------------- */
+function lukisKategori() {
+  const kat = ['Semua'].concat([...new Set(S.produk.map(p => p.kategori).filter(Boolean))]);
+  const el = document.getElementById('kategori');
+  el.hidden = kat.length < 3;
+  el.innerHTML = kat.map(k => '<button class="chip" type="button" aria-pressed="' + (k === S.kategori) + '" data-k="' + esc(k) + '">' + esc(k) + '</button>').join('');
+  el.onclick = e => {
+    const b = e.target.closest('[data-k]'); if (!b) return;
+    S.kategori = b.dataset.k; lukisKategori(); lukisGrid();
+  };
+}
+
+function lukisGrid() {
+  const senarai = S.produk.filter(p => S.kategori === 'Semua' || p.kategori === S.kategori);
+  const g = document.getElementById('grid');
+  if (!senarai.length) { g.innerHTML = '<p class="kosong">Tiada produk buat masa ini.</p>'; return; }
+  g.innerHTML = senarai.map(p =>
+    '<button type="button" class="kad' + (habis(p) ? ' habis' : '') + '" data-id="' + esc(p.id) + '">' +
+      gambarProduk(p, 'foto') +
+      (habis(p) ? '<span class="lencana habis">Habis</span>' : S.contoh ? '<span class="lencana">Contoh</span>' : '') +
+      '<span class="isi"><h3>' + esc(p.nama) + '</h3><span class="berat">' + esc(berat(p.berat_g)) + '</span>' +
+      '<span class="harga">' + rm(p.harga) + '</span></span>' +
+    '</button>').join('');
+  g.onclick = e => { const k = e.target.closest('[data-id]'); if (k) bukaProduk(k.dataset.id); };
+}
+
+/* ---------------- Modal produk ---------------- */
+function bukaProduk(id) {
+  const p = cari(id); if (!p) return;
+  let q = 1;
+  const maks = maksQty(p);
+  buka(
+    '<div class="modal-produk">' +
+      '<div class="dlg-kepala"><h2>' + esc(p.nama) + '</h2><button class="x" type="button" onclick="tutup()" aria-label="Tutup">×</button></div>' +
+      gambarProduk(p, 'foto') +
+      (S.contoh ? '<p><span class="pil">Contoh</span></p>' : '') +
+      '<p class="harga">' + rm(p.harga) + ' <span class="kecil">/ ' + esc(berat(p.berat_g)) + '</span></p>' +
+      (p.keterangan ? '<p>' + esc(p.keterangan) + '</p>' : '') +
+      (p.stok !== '' && p.stok != null && !habis(p) && p.stok <= 10 ? '<p class="kecil">Tinggal ' + esc(p.stok) + ' sahaja.</p>' : '') +
+      (habis(p) ? '<div class="mesej ralat">Maaf, produk ini sudah habis stok.</div>' :
+      '<div class="deret antara" style="margin-top:1rem">' +
+        '<div class="qty"><button type="button" id="qKurang" aria-label="Kurang">−</button><output id="qNilai">1</output><button type="button" id="qTambah" aria-label="Tambah">+</button></div>' +
+        '<button class="btn" type="button" id="qMasuk">Masuk troli · <span id="qJum">' + rm(p.harga) + '</span></button>' +
+      '</div>') +
+    '</div>', 'lebar');
+  if (habis(p)) return;
+  const set = n => {
+    q = Math.max(1, Math.min(maks, n));
+    document.getElementById('qNilai').textContent = q;
+    document.getElementById('qJum').textContent = rm(q * p.harga);
+  };
+  document.getElementById('qKurang').onclick = () => set(q - 1);
+  document.getElementById('qTambah').onclick = () => { if (q >= maks) toast('Stok tinggal ' + maks); set(q + 1); };
+  document.getElementById('qMasuk').onclick = () => {
+    const ada = S.troli[p.id] || 0;
+    S.troli[p.id] = Math.min(maks, ada + q);
+    simpanTroli(); tutup(); toast(p.nama + ' dimasukkan ke troli');
+  };
+}
+
+/* ---------------- Troli ---------------- */
+function simpanTroli() {
+  simpan('iks_troli', JSON.stringify(S.troli), true);
+  const r = ringkasan();
+  const b = document.getElementById('bilTroli');
+  b.hidden = !r.bil; b.textContent = r.bil;
+  document.getElementById('barTroli').hidden = !r.bil;
+  document.getElementById('barBil').textContent = r.bil;
+  document.getElementById('barJum').textContent = rm(r.subtotal);
+}
+
+function ringkasan(negeri) {
+  let bil = 0, subtotal = 0, beratG = 0; const item = [];
+  Object.keys(S.troli).forEach(id => {
+    const p = cari(id), q = S.troli[id];
+    if (!p || !q) return;
+    bil += q; subtotal += p.harga * q; beratG += (Number(p.berat_g) || 0) * q;
+    item.push({ p: p, qty: q });
+  });
+  subtotal = Math.round(subtotal * 100) / 100;
+  const pos = negeri ? kiraPos(beratG, subtotal, negeri, S.tetapan) : 0;
+  return { bil, subtotal, berat: beratG, item, pos, jumlah: Math.round((subtotal + pos) * 100) / 100 };
+}
+
+function langkah(n) {
+  return '<div class="langkah" aria-label="Langkah ' + n + ' daripada 3">' + [1, 2, 3].map(i => '<span class="' + (i <= n ? 'on' : '') + '"></span>').join('') + '</div>';
+}
+function kepalaDlg(t) {
+  return '<div class="dlg-kepala"><h2>' + esc(t) + '</h2><button class="x" type="button" onclick="tutup()" aria-label="Tutup">×</button></div>';
+}
+
+function bukaTroli() {
+  const r = ringkasan();
+  if (!r.bil) {
+    buka(kepalaDlg('Troli anda') + '<p class="kosong">Troli masih kosong.</p><button class="btn penuh" type="button" onclick="tutup()">Pilih kuih</button>');
+    return;
+  }
+  const percuma = Number(S.tetapan.pos_percuma) || 0;
+  buka(
+    kepalaDlg('Troli anda') + langkah(1) +
+    '<ul class="senarai">' + r.item.map(x =>
+      '<li>' + gambarProduk(x.p, 'mini') +
+        '<div><div class="nm">' + esc(x.p.nama) + '</div><div class="kecil">' + rm(x.p.harga) + ' · ' + esc(berat(x.p.berat_g)) + '</div>' +
+        '<div class="qty kecil" style="margin-top:.35rem"><button type="button" data-k="-" data-id="' + esc(x.p.id) + '" aria-label="Kurang">−</button><span>' + x.qty +
+        '</span><button type="button" data-k="+" data-id="' + esc(x.p.id) + '" aria-label="Tambah">+</button></div></div>' +
+        '<b>' + rm(x.p.harga * x.qty) + '</b>' +
+      '</li>').join('') + '</ul>' +
+    '<div class="ringkas"><div><span>Jumlah barang</span><b>' + rm(r.subtotal) + '</b></div>' +
+    '<div class="kecil"><span>Berat anggaran</span><span>' + esc(berat(r.berat)) + '</span></div>' +
+    '<div class="kecil"><span>Kos pos</span><span>dikira selepas isi alamat</span></div></div>' +
+    (percuma > 0 && r.subtotal < percuma ? '<p class="kecil">Tambah ' + rm(percuma - r.subtotal) + ' lagi untuk pos percuma.</p>' : '') +
+    (S.contoh ? '<div class="notis">Ini kedai contoh. Pesanan belum boleh dibuat lagi.</div>' : '') +
+    '<div class="deret antara"><button class="btn kedua" type="button" onclick="tutup()">Tambah lagi</button>' +
+    '<button class="btn" type="button" id="keBorang"' + (S.contoh ? ' disabled' : '') + '>Seterusnya</button></div>'
+  );
+  document.querySelector('#dlgIsi .senarai').onclick = e => {
+    const b = e.target.closest('[data-k]'); if (!b) return;
+    const p = cari(b.dataset.id); const q = S.troli[p.id] || 0;
+    if (b.dataset.k === '+') { if (q >= maksQty(p)) { toast('Stok tinggal ' + maksQty(p)); return; } S.troli[p.id] = q + 1; }
+    else { if (q <= 1) delete S.troli[p.id]; else S.troli[p.id] = q - 1; }
+    simpanTroli(); bukaTroli();
+  };
+  const k = document.getElementById('keBorang'); if (k) k.onclick = bukaBorang;
+}
+
+/* ---------------- Borang penghantaran ---------------- */
+function bukaBorang() {
+  const c = S.pelanggan;
+  buka(
+    kepalaDlg('Maklumat penghantaran') + langkah(2) +
+    '<form class="borang" id="fBorang" novalidate>' +
+      '<label>Nama penuh<input name="nama" autocomplete="name" required value="' + esc(c.nama) + '"></label>' +
+      '<label>No. telefon<input name="telefon" type="tel" inputmode="tel" autocomplete="tel" placeholder="cth: 0123456789" required value="' + esc(c.telefon) + '"></label>' +
+      '<label>Alamat<textarea name="alamat" autocomplete="street-address" required placeholder="No. rumah, jalan, taman, bandar">' + esc(c.alamat) + '</textarea></label>' +
+      '<div class="dua">' +
+        '<label>Poskod<input name="poskod" inputmode="numeric" maxlength="5" autocomplete="postal-code" required value="' + esc(c.poskod) + '"></label>' +
+        '<label>Negeri<select name="negeri" required><option value="">Pilih…</option>' +
+          NEGERI.map(n => '<option' + (n === c.negeri ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>' +
+      '</div>' +
+      '<label>Catatan (pilihan)<input name="catatan" maxlength="200" value="' + esc(c.catatan) + '"></label>' +
+      '<div id="posPratonton"></div><div id="ralatBorang"></div>' +
+      '<div class="deret antara"><button class="btn kedua" type="button" id="balikTroli">Kembali</button><button class="btn" type="submit">Seterusnya</button></div>' +
+    '</form>'
+  );
+  const f = document.getElementById('fBorang');
+  const pratonton = () => {
+    const n = f.negeri.value;
+    const r = ringkasan(n);
+    document.getElementById('posPratonton').innerHTML = n ?
+      '<div class="ringkas"><div><span>Barang</span><span>' + rm(r.subtotal) + '</span></div><div><span>Pos (' + esc(berat(r.berat)) + ', ' +
+      (zonNegeri(n) === 'ss' ? 'Sabah/Sarawak/Labuan' : 'Semenanjung') + ')</span><span>' + (r.pos ? rm(r.pos) : 'PERCUMA') + '</span></div>' +
+      '<div class="jum"><span>Jumlah</span><span>' + rm(r.jumlah) + '</span></div></div>' : '';
+  };
+  f.negeri.onchange = pratonton; pratonton();
+  document.getElementById('balikTroli').onclick = bukaTroli;
+  f.onsubmit = e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(f));
+    Object.keys(d).forEach(k => { d[k] = String(d[k]).trim(); });
+    const tel = d.telefon.replace(/[^\d+]/g, '');
+    let r = '';
+    if (d.nama.length < 2) r = 'Sila isi nama penuh.';
+    else if (!/^\+?\d{9,13}$/.test(tel)) r = 'Nombor telefon tidak sah.';
+    else if (d.alamat.length < 8) r = 'Sila isi alamat penuh.';
+    else if (!/^\d{5}$/.test(d.poskod)) r = 'Poskod mesti 5 digit.';
+    else if (!d.negeri) r = 'Sila pilih negeri.';
+    document.getElementById('ralatBorang').innerHTML = r ? ralatHtml(r) : '';
+    if (r) return;
+    d.telefon = tel;
+    S.pelanggan = d; simpan('iks_pelanggan', JSON.stringify(d), true);
+    bukaBayar();
+  };
+}
+
+/* ---------------- Ringkasan + bayaran ---------------- */
+function bukaBayar() {
+  const c = S.pelanggan, r = ringkasan(c.negeri);
+  const qr = S.tetapan.qr_url;
+  buka(
+    kepalaDlg('Semak & bayar') + langkah(3) +
+    '<ul class="senarai">' + r.item.map(x => '<li>' + gambarProduk(x.p, 'mini') + '<div><div class="nm">' + esc(x.p.nama) + '</div><div class="kecil">' +
+      x.qty + ' × ' + rm(x.p.harga) + '</div></div><b>' + rm(x.p.harga * x.qty) + '</b></li>').join('') + '</ul>' +
+    '<div class="ringkas"><div><span>Barang</span><span>' + rm(r.subtotal) + '</span></div>' +
+      '<div><span>Pos (' + esc(berat(r.berat)) + ')</span><span>' + (r.pos ? rm(r.pos) : 'PERCUMA') + '</span></div>' +
+      '<div class="jum"><span>Jumlah</span><span>' + rm(r.jumlah) + '</span></div></div>' +
+    '<p class="kecil"><b>Hantar kepada:</b> ' + esc(c.nama) + ', ' + esc(c.telefon) + '<br>' + esc(c.alamat) + ', ' + esc(c.poskod) + ' ' + esc(c.negeri) +
+      ' · <a href="#" id="ubahAlamat">Ubah</a></p>' +
+    '<div class="qr-kotak">' +
+      '<div><b>Imbas DuitNow QR dan bayar tepat</b></div><div class="jum">' + rm(r.jumlah) + '</div>' +
+      (qr ? '<img src="' + esc(qr) + '" alt="DuitNow QR ' + esc(S.tetapan.nama_kedai) + '"><a class="kecil" href="' + esc(qr) + '" target="_blank" rel="noopener">Buka gambar QR (untuk simpan)</a>'
+          : '<div class="mesej ralat">QR bayaran belum ditetapkan oleh kedai. Sila hubungi kedai sebelum membayar.</div>') +
+    '</div>' +
+    '<label class="muat" id="kotakBukti"><input type="file" accept="image/*" id="failBukti">' +
+      (S.bukti ? '<img src="' + S.bukti + '" alt="Bukti bayaran"><span class="kecil">Ketik untuk tukar gambar</span>' : '<span>📎 Muat naik bukti bayaran</span><span class="kecil">Tangkapan skrin resit bank / e-wallet</span>') +
+    '</label>' +
+    '<div id="ralatBayar"></div>' +
+    '<div class="deret antara" style="margin-top:1rem"><button class="btn kedua" type="button" id="balikBorang">Kembali</button>' +
+      '<button class="btn" type="button" id="btnHantar">Hantar pesanan</button></div>'
+  );
+  document.getElementById('ubahAlamat').onclick = e => { e.preventDefault(); bukaBorang(); };
+  document.getElementById('balikBorang').onclick = bukaBorang;
+  document.getElementById('failBukti').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { S.bukti = await kecilkanGambar(f, 1400, 0.8); bukaBayar(); }
+    catch (x) { document.getElementById('ralatBayar').innerHTML = ralatHtml(x.message); }
+  };
+  document.getElementById('btnHantar').onclick = () => hantar(r);
+}
+
+async function hantar(r) {
+  if (S.menghantar) return;
+  const ralat = document.getElementById('ralatBayar');
+  if (!S.bukti) { ralat.innerHTML = ralatHtml('Sila muat naik bukti bayaran dahulu.'); return; }
+  const btn = document.getElementById('btnHantar');
+  S.menghantar = true; btn.disabled = true; btn.innerHTML = '<span class="pusing"></span> Menghantar…';
+  try {
+    const c = S.pelanggan;
+    const j = await api('pesan', {
+      pelanggan: { nama: c.nama, telefon: c.telefon, alamat: c.alamat, poskod: c.poskod, negeri: c.negeri },
+      catatan: c.catatan || '',
+      item: r.item.map(x => ({ id: x.p.id, qty: x.qty })),
+      jumlahDijangka: r.jumlah,
+      bukti: S.bukti
+    });
+    S.troli = {}; S.bukti = ''; simpanTroli();
+    berjaya(j);
+  } catch (e) {
+    ralat.innerHTML = ralatHtml(e.message);
+    btn.disabled = false; btn.textContent = 'Hantar pesanan';
+  } finally { S.menghantar = false; }
+}
+
+function berjaya(j) {
+  const c = S.pelanggan;
+  const teks = 'Assalamualaikum ' + (S.tetapan.nama_kedai || IKS.NAMA) + ', saya telah membuat pesanan.\n\n' +
+    'No. pesanan: ' + j.no + '\n' +
+    j.item.map(i => '• ' + i.nama + ' x' + i.qty + ' = ' + rm(i.harga * i.qty)).join('\n') + '\n' +
+    'Pos: ' + (j.kos_pos ? rm(j.kos_pos) : 'PERCUMA') + '\n' +
+    'Jumlah: ' + rm(j.jumlah) + '\n\n' +
+    'Nama: ' + c.nama + '\nTelefon: ' + c.telefon + '\nAlamat: ' + c.alamat + ', ' + c.poskod + ' ' + c.negeri + '\n\n' +
+    'Bukti bayaran telah dimuat naik. Terima kasih!';
+  const wa = S.tetapan.whatsapp;
+  buka(
+    '<div class="berjaya">' +
+      '<div class="tanda-ok" aria-hidden="true">✓</div>' +
+      '<h2>Terima kasih, pesanan diterima!</h2>' +
+      '<p>No. pesanan anda</p><p class="no-pesanan">' + esc(j.no) + '</p>' +
+      '<p>Jumlah <b>' + rm(j.jumlah) + '</b>. Status: <span class="pil semak">Menunggu Semakan</span></p>' +
+      '<p class="kecil">Kami akan semak bayaran anda dan maklumkan bila barang dipos.</p>' +
+      (wa ? '<a class="btn wa penuh" href="' + esc(waLink(wa, teks)) + '" target="_blank" rel="noopener">Hantar butiran ke WhatsApp kedai</a>' : '') +
+      '<button class="btn kedua penuh" type="button" style="margin-top:.6rem" onclick="tutup()">Kembali ke kedai</button>' +
+    '</div>'
+  );
+}
