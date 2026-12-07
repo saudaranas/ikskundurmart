@@ -130,6 +130,30 @@ function kecilkanGambar(fail, maks, kualiti) {
   });
 }
 
+/** Potong gambar ke tengah ikut nisbah (lebar/tinggi) dan saiz lebar tetap → data URL JPEG.
+ *  cth: potongGambar(fail, 16 / 9, 1600) → 1600×900; potongGambar(fail, 4 / 5, 1080) → 1080×1350 */
+function potongGambar(fail, nisbah, lebar, kualiti) {
+  kualiti = kualiti || 0.85;
+  return new Promise((ok, gagal) => {
+    if (!fail || !/^image\//.test(fail.type)) return gagal(new Error('Sila pilih fail gambar.'));
+    const url = URL.createObjectURL(fail);
+    const img = new Image();
+    img.onload = () => {
+      const tinggi = Math.round(lebar / nisbah);
+      let sw = img.naturalWidth, sh = img.naturalWidth / nisbah;
+      if (sh > img.naturalHeight) { sh = img.naturalHeight; sw = img.naturalHeight * nisbah; }
+      const c = document.createElement('canvas'); c.width = lebar; c.height = tinggi;
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, lebar, tinggi);
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, 0, 0, lebar, tinggi);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL('image/jpeg', kualiti));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); gagal(new Error('Gambar tidak dapat dibaca. Cuba gambar lain.')); };
+    img.src = url;
+  });
+}
+
 /** Gambar produk, atau ilustrasi ganti jika tiada gambar */
 function gambarProduk(p, kelas) {
   if (p.gambar) return '<img class="' + (kelas || '') + '" src="' + esc(p.gambar) + '" alt="' + esc(p.nama) + '" loading="lazy">';

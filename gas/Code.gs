@@ -18,7 +18,7 @@ const TAB = {
             'jumlah', 'bukti', 'status', 'tracking', 'tarikh_bayar', 'stok_ditolak', 'catatan', 'dikemaskini'],
   Jualan:  ['no', 'tarikh', 'item', 'jumlah', 'bayaran', 'tunai', 'baki'],
   Tetapan: ['kunci', 'nilai'],
-  Artikel: ['id', 'slug', 'tajuk', 'ringkasan', 'gambar', 'isi', 'terbit', 'tarikh', 'dikemaskini']
+  Artikel: ['id', 'slug', 'tajuk', 'ringkasan', 'gambar', 'isi', 'terbit', 'tarikh', 'dikemaskini', 'gambar_besar']
 };
 /* Lajur yang mesti kekal teks (supaya 0 di depan & tarikh tidak diubah oleh Sheets) */
 const LAJUR_TEKS = {
@@ -26,7 +26,7 @@ const LAJUR_TEKS = {
   Jualan: ['no', 'tarikh'],
   Produk: ['id', 'dikemaskini'],
   Tetapan: ['kunci', 'nilai'],
-  Artikel: ['id', 'slug', 'tajuk', 'ringkasan', 'gambar', 'isi', 'tarikh', 'dikemaskini']
+  Artikel: ['id', 'slug', 'tajuk', 'ringkasan', 'gambar', 'isi', 'tarikh', 'dikemaskini', 'gambar_besar']
 };
 
 const TETAPAN_ASAL = {
@@ -110,7 +110,7 @@ function ss() { return SpreadsheetApp.getActiveSpreadsheet(); }
 /** Boleh juga dijalankan manual dari editor (pilih pastikanTab → Run) */
 function pastikanTab() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('tab_ok_v2')) return;
+  if (cache.get('tab_ok_v3')) return;
   const book = ss();
   Object.keys(TAB).forEach(nama => {
     let sh = book.getSheetByName(nama);
@@ -142,7 +142,7 @@ function pastikanTab() {
   // Padam Sheet1 kosong jika ada
   const s1 = book.getSheetByName('Sheet1') || book.getSheetByName('Helaian1');
   if (s1 && s1.getLastRow() === 0 && book.getSheets().length > 1) book.deleteSheet(s1);
-  cache.put('tab_ok_v2', '1', 21600);
+  cache.put('tab_ok_v3', '1', 21600);
 }
 
 function tajuk(sh) { return sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String); }
@@ -266,7 +266,7 @@ function senaraiProduk(aktifSahaja) {
 }
 
 function aksiProduk() {
-  return { produk: senaraiProduk(true), tetapan: tetapanAwam(bacaTetapan()), slider: sliderAktif(), artikel: senaraiArtikel(true, false).slice(0, 3) };
+  return { produk: senaraiProduk(true), tetapan: tetapanAwam(bacaTetapan()), slider: sliderAktif(), artikel: senaraiArtikel(true, false).slice(0, 12) };
 }
 
 /* ------------------------------------------------------------------ */
@@ -280,11 +280,12 @@ function teksBersih(v, maks) {
   return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maks);
 }
 
-/** Pautan dibenarkan: kosong, #bahagian (cth #produk, #p=ID) atau https://… */
+/** Pautan dibenarkan: kosong, #bahagian (cth #produk, #p=ID), laluan laman (cth /#produk, /artikel/?a=slug) atau https://… */
 function pautanBersih(v) {
   const s = String(v == null ? '' : v).trim();
   if (!s) return '';
   if (/^#[\w\-=.]{0,80}$/.test(s)) return s;
+  if (/^\/(?!\/)[\w\-\/=.?&#%]{0,120}$/.test(s)) return s;
   if (/^https:\/\/[^\s"'<>\\]{1,490}$/.test(s)) return s;
   return null;
 }
@@ -293,11 +294,15 @@ function bersihSlaid(x, i) {
   x = x || {};
   const gambar = String(x.gambar || '').trim();
   if (gambar && !/^https:\/\/[^\s"'<>\\()]{1,490}$/.test(gambar)) throw new Error('Slaid ' + (i + 1) + ': URL gambar mesti bermula https://');
+  // Poster telefon 4:5 (pilihan). Gambar komputer 16:9 kekal dalam "gambar".
+  const gambarMobile = String(x.gambar_mobile || '').trim();
+  if (gambarMobile && !/^https:\/\/[^\s"'<>\\()]{1,490}$/.test(gambarMobile)) throw new Error('Slaid ' + (i + 1) + ': URL poster telefon mesti bermula https://');
   const pautan = pautanBersih(x.pautan);
-  if (pautan === null) throw new Error('Slaid ' + (i + 1) + ': pautan butang mesti bermula # (cth #produk) atau https://');
+  if (pautan === null) throw new Error('Slaid ' + (i + 1) + ': pautan mesti bermula / (cth /#produk), # atau https://');
   const o = {
     id: teksBersih(x.id, 20).replace(/[^\w\-]/g, '') || ('s' + Date.now().toString(36) + i),
     gambar: gambar,
+    gambar_mobile: gambar ? gambarMobile : '',
     tajuk: teksBersih(x.tajuk, 80),
     subtajuk: teksBersih(x.subtajuk, 160),
     butang: teksBersih(x.butang, 30),
@@ -418,6 +423,7 @@ function bersihArtikel(r, denganIsi) {
   const o = {
     id: String(r.id), slug: String(r.slug || ''), tajuk: String(r.tajuk || ''), ringkasan: String(r.ringkasan || ''),
     gambar: /^https:\/\//.test(String(r.gambar || '')) ? String(r.gambar) : '',
+    gambar_besar: /^https:\/\//.test(String(r.gambar_besar || '')) ? String(r.gambar_besar) : '',
     terbit: r.terbit === true || String(r.terbit).toLowerCase() === 'true' || String(r.terbit) === '1' || String(r.terbit).toLowerCase() === 'ya',
     tarikh: tarikhArtikel(r.tarikh)
   };
@@ -445,7 +451,9 @@ function aksiArtikelSimpan(d) {
   const tajuk = teksBersih(m.tajuk, 120);
   if (!tajuk) throw new Error('Tajuk artikel diperlukan.');
   const gambar = String(m.gambar || '').trim();
-  if (gambar && !/^https:\/\/[^\s"'<>\\()]{1,490}$/.test(gambar)) throw new Error('URL gambar muka mesti bermula https://');
+  if (gambar && !/^https:\/\/[^\s"'<>\\()]{1,490}$/.test(gambar)) throw new Error('URL gambar kad mesti bermula https://');
+  const gambarBesar = String(m.gambar_besar || '').trim();
+  if (gambarBesar && !/^https:\/\/[^\s"'<>\\()]{1,490}$/.test(gambarBesar)) throw new Error('URL gambar halaman artikel mesti bermula https://');
   let isi = String(m.isi == null ? '' : m.isi).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '');
   if (isi.length > ARTIKEL_ISI_MAKS) throw new Error('Isi artikel terlalu panjang (maksimum ' + ARTIKEL_ISI_MAKS + ' aksara).');
   const tarikh = tarikhArtikel(m.tarikh) || hariIni();
@@ -460,7 +468,7 @@ function aksiArtikelSimpan(d) {
     const guna = rows.filter(x => x !== r).map(x => String(x.slug));
     let asal = slug, n = 2;
     while (guna.indexOf(slug) >= 0) slug = asal.slice(0, 75) + '-' + (n++);
-    const o = { slug: slug, tajuk: tajuk, ringkasan: teksBersih(m.ringkasan, 300), gambar: gambar,
+    const o = { slug: slug, tajuk: tajuk, ringkasan: teksBersih(m.ringkasan, 300), gambar: gambar, gambar_besar: gambarBesar,
       isi: isiKeSel(isi), terbit: terbit ? 'TRUE' : 'FALSE', tarikh: tarikh, dikemaskini: sekarang() };
     if (r) kemaskini('Artikel', r._baris, o);
     else tambah('Artikel', Object.assign({ id: 'A' + Date.now().toString(36).toUpperCase() }, o));

@@ -39,8 +39,8 @@ Sebelum `GAS_URL` diisi atau sebelum ada produk, kedai memaparkan produk **conto
 
 ## Slider & artikel
 
-- **Slider** (atas laman utama): urus dalam `/admin/` → *Slider* (maks 8 slaid, gambar sendiri, tajuk, ayat kecil, butang). Disimpan dalam tab `Tetapan`, kunci `slider` (JSON). Tiada slaid → 3 slaid lalai dalam `slider.js`.
-- **Artikel**: `/admin/` → *Artikel* (Markdown terhad, pratonton langsung). Disimpan dalam tab `Artikel` (dicipta automatik). Laman: `/artikel/` dan `/artikel/?a=slug`. Bahagian Artikel di laman utama disorok sehingga ada artikel diterbitkan.
+- **Slider** (atas laman utama): poster, urus dalam `/admin/` → *Slider* (maks 8). Setiap poster: `gambar` komputer 1600×900 (16:9) dan `gambar_mobile` telefon 1080×1350 (4:5, pilihan tetapi disyorkan), dipotong automatik semasa muat naik; `tajuk` (alt) dan `pautan` (cth `/#produk`). Telefon ≤640px dapat poster 4:5 melalui `<picture>`. Disimpan dalam tab `Tetapan`, kunci `slider` (JSON). Tiada slaid → 3 slaid teks lalai dalam `slider.js`. Poster sekarang (`/img/slaid/`) ialah gambar sementara sehingga ada gambar sebenar kedai.
+- **Artikel**: `/admin/` → *Artikel* (Markdown terhad, pratonton langsung). Gambar kad 1:1 (800×800, `gambar`) dan gambar halaman/kongsi 1200×630 (`gambar_besar`). Disimpan dalam tab `Artikel`. Laman: `/artikel/` dan `/artikel/?a=slug`. Laman utama: carousel kad di bawah Produk (auto 5 saat), disorok sehingga ada artikel diterbitkan.
 - Selepas `Code.gs` dikemas kini: Deploy → Manage deployments → Edit (deployment sedia ada) → Version: New version → Deploy. URL kekal.
 
 ## Keselamatan

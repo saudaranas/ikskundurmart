@@ -23,7 +23,7 @@ function setMeta(tajuk, keterangan, gambar) {
 
 function kadArtikelSenarai(a) {
   return '<a class="kad-artikel" href="?a=' + esc(encodeURIComponent(a.slug)) + '">' +
-    (a.gambar ? '<img src="' + esc(a.gambar) + '" alt="" loading="lazy">' : '') +
+    ((a.gambar || a.gambar_besar) ? '<img src="' + esc(a.gambar || a.gambar_besar) + '" alt="" loading="lazy">' : '') +
     '<span class="isi">' + (a.tarikh ? '<time datetime="' + esc(a.tarikh) + '">' + esc(tarikhPapar(a.tarikh)) + '</time>' : '') +
       '<b>' + esc(a.tajuk) + '</b>' + (a.ringkasan ? '<span class="ringkas-teks">' + esc(a.ringkasan) + '</span>' : '') + '</span></a>';
 }
@@ -59,13 +59,15 @@ async function bacaArtikel(slug) {
   }
   const nama = document.querySelector('[data-nama]').textContent || 'IKS Kundur';
   const ket = a.ringkasan || String(a.isi || '').replace(/[#*>\[\]()!_`-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
-  setMeta(a.tajuk + ' – ' + nama, ket, a.gambar);
+  // Gambar halaman/kongsi 1200×630; jika tiada, guna gambar kad 1:1
+  const besar = a.gambar_besar || a.gambar;
+  setMeta(a.tajuk + ' – ' + nama, ket, besar);
   el.innerHTML =
     '<article class="baca">' +
       '<a class="balik" href="./">&larr; Semua artikel</a>' +
       '<h1>' + esc(a.tajuk) + '</h1>' +
       (a.tarikh ? '<p class="meta"><time datetime="' + esc(a.tarikh) + '">' + esc(tarikhPapar(a.tarikh)) + '</time></p>' : '') +
-      (a.gambar ? '<img class="muka" src="' + esc(a.gambar) + '" alt="">' : '') +
+      (besar ? '<img class="muka" src="' + esc(besar) + '" alt="">' : '') +
       '<div class="artikel-isi">' + ArtikelMD.html(a.isi) + '</div>' +
       '<p style="margin-top:2rem"><a class="btn emas" href="../#produk">Lihat produk di kedai</a></p>' +
     '</article>';

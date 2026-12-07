@@ -50,11 +50,17 @@
 
   <section class="seksyen artikel-seksyen" id="artikel" hidden>
     <div class="wrap">
-      <div class="deret antara" style="margin-bottom:.75rem">
-        <h2 style="margin:0">Artikel</h2>
-        <a href="artikel/">Semua artikel</a>
+      <div class="tajuk-baris">
+        <h2>Artikel</h2>
+        <div class="kanan-baris">
+          <a href="artikel/">Semua artikel</a>
+          <div class="kawal-artikel" id="artKawal">
+            <button class="bulat kiri" type="button" data-arah="-1" aria-label="Artikel sebelum"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="bulat kanan" type="button" data-arah="1" aria-label="Artikel seterusnya"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+        </div>
       </div>
-      <div class="artikel-grid" id="artikelGrid"></div>
+      <div class="trek-artikel" id="artTrek"></div>
     </div>
   </section>
 

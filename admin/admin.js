@@ -268,14 +268,15 @@ function lukisSlider() {
   const n = A.slider.length;
   isi().innerHTML =
     '<div class="deret antara" style="margin-bottom:.5rem"><h2 style="margin:0">Slider (' + n + '/' + SLIDER_MAKS + ')</h2>' +
-    '<button class="btn" type="button" id="tambahSlaid"' + (n >= SLIDER_MAKS ? ' disabled' : '') + '>+ Tambah slaid</button></div>' +
-    '<p class="kecil">Slaid dipapar di bahagian atas kedai, bertukar setiap 5 saat. Gambar terbaik: mendatar (landskap), sekurang-kurangnya 1200 px lebar. ' +
-      (n ? '' : 'Belum ada slaid, jadi kedai memaparkan 3 slaid lalai.') + '</p>' +
+    '<button class="btn" type="button" id="tambahSlaid"' + (n >= SLIDER_MAKS ? ' disabled' : '') + '>+ Tambah poster</button></div>' +
+    '<p class="kecil">Poster dipapar di bahagian atas kedai, bertukar setiap 5 saat. Poster komputer 1600 × 900 (16:9). Poster telefon 1080 × 1350 (4:5), pilihan tetapi disyorkan. Tulis ayat terus dalam poster. ' +
+      (n ? '' : 'Belum ada poster, jadi kedai memaparkan 3 slaid teks lalai.') + '</p>' +
     (n ? A.slider.map((s, i) =>
-      '<div class="kotak baris-produk">' +
-        (s.gambar ? '<img class="mini" src="' + esc(s.gambar) + '" alt="">' : '<div class="mini slaid-mini w-' + esc(s.warna) + '"></div>') +
+      '<div class="kotak baris-slaid">' +
+        (s.gambar ? '<img class="mini-lebar" src="' + esc(s.gambar) + '" alt="">' : '<div class="mini-lebar slaid-mini w-' + esc(s.warna) + '"></div>') +
+        (s.gambar_mobile ? '<img class="mini-tegak" src="' + esc(s.gambar_mobile) + '" alt="">' : '<div class="mini-tegak kosong-g">tiada</div>') +
         '<div><b>' + esc(s.tajuk || '(tiada tajuk)') + '</b> ' + (s.aktif ? '' : '<span class="pil mati">Tidak aktif</span>') +
-          '<div class="kecil">' + esc(s.subtajuk || '') + (s.butang ? ' · Butang: ' + esc(s.butang) + ' → ' + esc(s.pautan) : '') + '</div></div>' +
+          '<div class="kecil">' + (s.pautan ? 'Pautan: ' + esc(s.pautan) : 'Tiada pautan') + (s.gambar && !s.gambar_mobile ? ' · tiada poster telefon' : '') + (s.gambar ? '' : ' · slaid teks lama') + '</div></div>' +
         '<div class="deret" style="gap:.3rem">' +
           '<button class="btn kedua kecil" type="button" data-naik="' + i + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="Naik">&uarr;</button>' +
           '<button class="btn kedua kecil" type="button" data-turun="' + i + '"' + (i === n - 1 ? ' disabled' : '') + ' aria-label="Turun">&darr;</button>' +
@@ -295,6 +296,38 @@ function lukisSlider() {
   });
 }
 
+/* Medan gambar dengan potongan automatik ikut nisbah (dimuat naik ke Google Drive melalui aGambar) */
+function medanGambar(id, label, url, nota, nisbahCss) {
+  return '<div class="medan-gambar"><b>' + label + '</b>' +
+    '<div class="pg" style="--nisbah:' + nisbahCss + '">' +
+      '<div class="pg-pratonton" id="' + id + 'P">' + (url ? '<img src="' + esc(url) + '" alt="">' : '<span>Tiada gambar</span>') + '</div>' +
+      '<div><div class="deret"><label class="btn kedua kecil">Muat naik gambar<input type="file" accept="image/*" id="' + id + 'F" hidden></label>' +
+        '<button class="btn kedua kecil" type="button" id="' + id + 'X">Buang</button></div>' +
+        '<p class="kecil" id="' + id + 'S" style="margin:.4rem 0 0">' + nota + '</p>' +
+        '<label style="margin-top:.4rem">atau URL gambar<input id="' + id + '" type="url" placeholder="https://" value="' + esc(url || '') + '"></label></div>' +
+    '</div></div>';
+}
+function pasangMedanGambar(id, nisbah, lebar, nama, butangSimpan) {
+  const input = document.getElementById(id), p = document.getElementById(id + 'P'), st = document.getElementById(id + 'S');
+  const papar = () => { const g = input.value.trim(); p.innerHTML = g ? '<img src="' + esc(g) + '" alt="">' : '<span>Tiada gambar</span>'; };
+  input.oninput = papar;
+  document.getElementById(id + 'X').onclick = () => { input.value = ''; papar(); };
+  document.getElementById(id + 'F').onchange = async e => {
+    const fail = e.target.files[0]; if (!fail) return;
+    st.innerHTML = '<span class="pusing"></span> Memproses gambar…';
+    if (butangSimpan) butangSimpan.disabled = true;
+    try {
+      const data = await potongGambar(fail, nisbah, lebar);
+      p.innerHTML = '<img src="' + data + '" alt="">';
+      st.innerHTML = '<span class="pusing"></span> Memuat naik…';
+      const j = await panggil('aGambar', { data: data, nama: nama });
+      input.value = j.url; papar(); st.textContent = 'Gambar sedia. Tekan Simpan.';
+    } catch (x) { st.textContent = x.message || 'Gagal memuat naik gambar.'; papar(); }
+    if (butangSimpan) butangSimpan.disabled = false;
+    e.target.value = '';
+  };
+}
+
 async function simpanSlider(senarai, mesej, elRalat) {
   try {
     A.slider = (await panggil('aSliderSimpan', { slider: senarai })).slider || [];
@@ -308,22 +341,17 @@ async function simpanSlider(senarai, mesej, elRalat) {
 }
 
 function borangSlaid(i) {
-  const s = i >= 0 ? A.slider[i] : { aktif: true, warna: 'gula', butang: 'Lihat produk', pautan: '#produk' };
+  const s = i >= 0 ? A.slider[i] : { aktif: true, pautan: '/#produk' };
   buka(
-    '<div class="dlg-kepala"><h2>' + (i >= 0 ? 'Ubah slaid' : 'Slaid baharu') + '</h2><button class="x" type="button" onclick="tutup()">×</button></div>' +
+    '<div class="dlg-kepala"><h2>' + (i >= 0 ? 'Ubah poster' : 'Poster baharu') + '</h2><button class="x" type="button" onclick="tutup()">×</button></div>' +
     '<form class="borang" id="fSlaid">' +
-      '<div><b>Gambar latar</b><p class="kecil" style="margin:.2rem 0 .5rem">Guna gambar kedai atau kuih sendiri. Tanpa gambar, warna di bawah digunakan.</p>' +
-        '<div class="deret"><span id="pratontonSlaid"></span>' +
-        '<label class="btn kedua kecil">Muat naik gambar<input type="file" accept="image/*" id="failSlaid" hidden></label>' +
-        '<button class="btn kedua kecil" type="button" id="buangGambar">Buang gambar</button></div>' +
-        '<label style="margin-top:.5rem">atau URL gambar<input name="gambar" type="url" placeholder="https://" value="' + esc(s.gambar) + '"></label></div>' +
-      '<label>Warna (jika tiada gambar)<select name="warna">' + WARNA_SLAID.map(w => '<option value="' + w[0] + '"' + (s.warna === w[0] ? ' selected' : '') + '>' + w[1] + '</option>').join('') + '</select></label>' +
-      '<label>Tajuk<input name="tajuk" maxlength="80" value="' + esc(s.tajuk) + '" placeholder="cth: Dodol baru masak minggu ini"></label>' +
-      '<label>Ayat kecil (pilihan)<textarea name="subtajuk" maxlength="160" rows="2">' + esc(s.subtajuk) + '</textarea></label>' +
-      '<div class="dua"><label>Teks butang (pilihan)<input name="butang" maxlength="30" value="' + esc(s.butang) + '"></label>' +
-        '<label>Pautan butang<input name="pautan" list="senaraiPautan" value="' + esc(s.pautan) + '" placeholder="#produk"><datalist id="senaraiPautan"><option value="#produk">' +
-          A.produk.map(p => '<option value="#p=' + esc(p.id) + '">' + esc(p.nama) + '</option>').join('') + '</datalist></label></div>' +
-      '<p class="kecil" style="margin:-.4rem 0 0">#produk = senarai produk. #p=ID = buka satu produk. Atau pautan penuh https://</p>' +
+      '<p class="kecil" style="margin:0">Poster komputer 1600 × 900 (16:9). Poster telefon 1080 × 1350 (4:5), pilihan tetapi disyorkan. Gambar dipotong ke tengah ikut nisbah.</p>' +
+      medanGambar('sG', 'Poster komputer (16:9)', s.gambar, 'Dipotong ke 1600 × 900.', '16 / 9') +
+      medanGambar('sM', 'Poster telefon (4:5)', s.gambar_mobile, 'Dipotong ke 1080 × 1350. Dipapar pada skrin 640px ke bawah.', '4 / 5') +
+      '<label>Tajuk (untuk pembaca skrin &amp; Google, tidak dipapar)<input name="tajuk" maxlength="80" value="' + esc(s.tajuk) + '" placeholder="cth: Dodol kacau kawah dari Kampung Kundur"></label>' +
+      '<label>Pautan bila poster ditekan (pilihan)<input name="pautan" list="senaraiPautan" value="' + esc(s.pautan) + '" placeholder="/#produk"><datalist id="senaraiPautan"><option value="/#produk"><option value="/artikel/">' +
+        A.produk.map(p => '<option value="#p=' + esc(p.id) + '">' + esc(p.nama) + '</option>').join('') + '</datalist></label>' +
+      '<p class="kecil" style="margin:-.4rem 0 0">/#produk = senarai produk. #p=ID = buka satu produk. /artikel/?a=slug = satu artikel. Atau pautan penuh https://</p>' +
       '<label class="cek"><input type="checkbox" name="aktif"' + (s.aktif !== false ? ' checked' : '') + '> Aktif (dipapar di kedai)</label>' +
       '<div id="ralatSlaid"></div>' +
       '<div class="deret antara">' + (i >= 0 ? '<button class="btn bahaya" type="button" id="padamSlaid">Padam</button>' : '<span></span>') +
@@ -331,40 +359,29 @@ function borangSlaid(i) {
     '</form>', 'lebar');
   const f = document.getElementById('fSlaid');
   const r = document.getElementById('ralatSlaid');
-  const pratonton = () => {
-    const g = f.gambar.value.trim();
-    document.getElementById('pratontonSlaid').innerHTML = g ? '<img class="pratonton" src="' + esc(g) + '" alt="">' : '<div class="pratonton slaid-mini w-' + esc(f.warna.value) + '"></div>';
-  };
-  pratonton();
-  f.gambar.oninput = pratonton; f.warna.onchange = pratonton;
-  document.getElementById('buangGambar').onclick = () => { f.gambar.value = ''; pratonton(); };
-  document.getElementById('failSlaid').onchange = async e => {
-    const fail = e.target.files[0]; if (!fail) return;
-    r.innerHTML = '<div class="mesej ok"><span class="pusing"></span> Memuat naik gambar…</div>';
-    try {
-      const data = await kecilkanGambar(fail, 1800, 0.84);
-      const j = await panggil('aGambar', { data: data, nama: 'slider' });
-      f.gambar.value = j.url; pratonton(); r.innerHTML = '<div class="mesej ok">Gambar dimuat naik. Tekan Simpan.</div>';
-    } catch (x) { r.innerHTML = ralatHtml(x.message); }
-  };
+  const bSimpan = f.querySelector('[type=submit]');
+  pasangMedanGambar('sG', 16 / 9, 1600, 'slaid-komputer', bSimpan);
+  pasangMedanGambar('sM', 4 / 5, 1080, 'slaid-telefon', bSimpan);
   f.onsubmit = async e => {
     e.preventDefault();
-    const d = Object.fromEntries(new FormData(f));
-    Object.keys(d).forEach(k => { d[k] = String(d[k]).trim(); });
-    d.aktif = f.aktif.checked; d.id = s.id || '';
-    if (!d.tajuk && !d.gambar) { r.innerHTML = ralatHtml('Isi tajuk atau muat naik gambar.'); return; }
-    if (d.gambar && !Slider.gambarSah(d.gambar)) { r.innerHTML = ralatHtml('URL gambar mesti bermula https://'); return; }
-    if (d.butang && !d.pautan) d.pautan = '#produk';
-    if (d.pautan && !Slider.pautanSah(d.pautan)) { r.innerHTML = ralatHtml('Pautan mesti bermula # (cth #produk) atau https://'); return; }
+    const d = Object.assign({}, s, {
+      id: s.id || '', tajuk: f.tajuk.value.trim(), pautan: f.pautan.value.trim(), aktif: f.aktif.checked,
+      gambar: document.getElementById('sG').value.trim(), gambar_mobile: document.getElementById('sM').value.trim()
+    });
+    if (!d.gambar) { r.innerHTML = ralatHtml('Muat naik poster komputer (16:9).'); return; }
+    if (!Slider.gambarSah(d.gambar) || (d.gambar_mobile && !Slider.gambarSah(d.gambar_mobile))) { r.innerHTML = ralatHtml('URL gambar mesti bermula https://'); return; }
+    if (d.pautan && !Slider.pautanSah(d.pautan)) { r.innerHTML = ralatHtml('Pautan mesti bermula / (cth /#produk), # atau https://'); return; }
+    // Poster: teks ada dalam gambar, jadi teks slaid lama dikosongkan
+    d.subtajuk = ''; d.butang = '';
     const a = A.slider.slice();
     if (i >= 0) a[i] = d; else a.push(d);
-    const b = f.querySelector('[type=submit]'); b.disabled = true;
-    if (!(await simpanSlider(a, 'Slaid disimpan', r))) b.disabled = false;
+    bSimpan.disabled = true;
+    if (!(await simpanSlider(a, 'Poster disimpan', r))) bSimpan.disabled = false;
   };
   const pd = document.getElementById('padamSlaid');
   if (pd) pd.onclick = () => {
-    if (!confirm('Padam slaid ini? (Untuk sorok sementara, nyahtanda "Aktif" sahaja.)')) return;
-    simpanSlider(A.slider.filter((x, j) => j !== i), 'Slaid dipadam', r);
+    if (!confirm('Padam poster ini? (Untuk sorok sementara, nyahtanda "Aktif" sahaja.)')) return;
+    simpanSlider(A.slider.filter((x, j) => j !== i), 'Poster dipadam', r);
   };
 }
 
@@ -406,10 +423,8 @@ function borangArtikel(a) {
         '<label>Tarikh<input name="tarikh" type="date" value="' + esc(a.tarikh || hariIniMY()) + '"></label></div>' +
       '<p class="kecil" style="margin:-.4rem 0 0" id="contohAlamat"></p>' +
       '<label>Ringkasan (dipapar dalam senarai &amp; carian Google, maks 300 aksara)<textarea name="ringkasan" maxlength="300" rows="2">' + esc(a.ringkasan) + '</textarea></label>' +
-      '<div><b>Gambar muka</b><div class="deret" style="margin-top:.4rem"><span id="pratontonMuka"></span>' +
-        '<label class="btn kedua kecil">Muat naik gambar<input type="file" accept="image/*" id="failMuka" hidden></label>' +
-        '<button class="btn kedua kecil" type="button" id="buangMuka">Buang</button></div>' +
-        '<label style="margin-top:.5rem">atau URL gambar<input name="gambar" type="url" placeholder="https://" value="' + esc(a.gambar) + '"></label></div>' +
+      medanGambar('aG', 'Gambar kad (1:1)', a.gambar, 'Dipotong ke 800 × 800. Dipapar dalam carousel artikel di laman utama dan senarai artikel.', '1 / 1') +
+      medanGambar('aB', 'Gambar halaman artikel (1200 × 630)', a.gambar_besar, 'Dipapar di atas artikel dan bila pautan dikongsi (WhatsApp, Facebook). Jika tiada, gambar kad digunakan.', '1200 / 630') +
       '<div><b>Isi artikel</b>' +
         '<p class="kecil" style="margin:.2rem 0 .5rem">## Tajuk kecil · **tebal** · *condong* · - senarai · 1. senarai bernombor · &gt; petikan · [teks](https://pautan) · ![keterangan](https://gambar). Baris kosong = perenggan baharu. ' +
         '<label class="btn kedua kecil" style="display:inline-flex;font-weight:800">Masukkan gambar<input type="file" accept="image/*" id="failIsi" hidden></label></p>' +
@@ -424,30 +439,22 @@ function borangArtikel(a) {
   const r = document.getElementById('ralatArtikel');
   let slugManual = !!a.slug;
   const alamat = () => { document.getElementById('contohAlamat').textContent = 'Alamat: ' + location.origin + '/artikel/?a=' + (f.slug.value || slugDari(f.tajuk.value) || '…'); };
-  const muka = () => {
-    const g = f.gambar.value.trim();
-    document.getElementById('pratontonMuka').innerHTML = g ? '<img class="pratonton" src="' + esc(g) + '" alt="">' : '<span class="kecil">Tiada gambar</span>';
-  };
   const pratonton = () => { document.getElementById('pratontonIsi').innerHTML = ArtikelMD.html(f.isi.value) || '<p class="kecil">Kosong</p>'; };
   f.tajuk.oninput = () => { if (!slugManual) f.slug.value = slugDari(f.tajuk.value); alamat(); };
   f.slug.oninput = () => { slugManual = !!f.slug.value; alamat(); };
   f.slug.onblur = () => { f.slug.value = slugDari(f.slug.value); alamat(); };
-  f.gambar.oninput = muka;
   let tunda = null;
   f.isi.oninput = () => { clearTimeout(tunda); tunda = setTimeout(pratonton, 150); };
-  alamat(); muka(); pratonton();
-  document.getElementById('buangMuka').onclick = () => { f.gambar.value = ''; muka(); };
+  alamat(); pratonton();
+  const bSimpanA = f.querySelector('[type=submit]');
+  pasangMedanGambar('aG', 1, 800, 'artikel-kad', bSimpanA);
+  pasangMedanGambar('aB', 1200 / 630, 1200, 'artikel-besar', bSimpanA);
   const muatNaik = async (fail, nama) => {
     r.innerHTML = '<div class="mesej ok"><span class="pusing"></span> Memuat naik gambar…</div>';
     const data = await kecilkanGambar(fail, 1600, 0.84);
     const j = await panggil('aGambar', { data: data, nama: nama });
     r.innerHTML = '';
     return j.url;
-  };
-  document.getElementById('failMuka').onchange = async e => {
-    const fail = e.target.files[0]; if (!fail) return;
-    try { f.gambar.value = await muatNaik(fail, 'artikel'); muka(); r.innerHTML = '<div class="mesej ok">Gambar dimuat naik. Tekan Simpan.</div>'; }
-    catch (x) { r.innerHTML = ralatHtml(x.message); }
   };
   document.getElementById('failIsi').onchange = async e => {
     const fail = e.target.files[0]; if (!fail) return;
@@ -465,7 +472,9 @@ function borangArtikel(a) {
     const d = Object.fromEntries(new FormData(f));
     d.terbit = f.terbit.checked; d.id = a.id || '';
     d.slug = slugDari(d.slug) || slugDari(d.tajuk);
-    if (d.gambar && !/^https:\/\//.test(d.gambar.trim())) { r.innerHTML = ralatHtml('URL gambar mesti bermula https://'); return; }
+    d.gambar = document.getElementById('aG').value.trim();
+    d.gambar_besar = document.getElementById('aB').value.trim();
+    if ((d.gambar && !/^https:\/\//.test(d.gambar)) || (d.gambar_besar && !/^https:\/\//.test(d.gambar_besar))) { r.innerHTML = ralatHtml('URL gambar mesti bermula https://'); return; }
     const b = f.querySelector('[type=submit]'); b.disabled = true;
     try {
       A.artikel = (await panggil('aArtikelSimpan', { artikel: d })).artikel || [];

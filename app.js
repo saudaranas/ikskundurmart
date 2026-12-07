@@ -69,21 +69,49 @@ async function muat() {
   if (/^#p=/.test(location.hash)) bukaProduk(decodeURIComponent(location.hash.slice(3)));
 }
 
-/* ---------------- Artikel terkini (laman utama) ---------------- */
-function kadArtikel(a, awalan) {
-  const href = (awalan || '') + 'artikel/?a=' + encodeURIComponent(a.slug);
-  return '<a class="kad-artikel" href="' + esc(href) + '">' +
-    (a.gambar ? '<img src="' + esc(a.gambar) + '" alt="" loading="lazy">' : '') +
-    '<span class="isi">' + (a.tarikh ? '<time datetime="' + esc(a.tarikh) + '">' + esc(tarikhPapar(a.tarikh)) + '</time>' : '') +
-      '<b>' + esc(a.tajuk) + '</b>' + (a.ringkasan ? '<span class="ringkas-teks">' + esc(a.ringkasan) + '</span>' : '') + '</span></a>';
+/* ---------------- Artikel (laman utama): carousel kad 1:1, auto setiap 5 saat ---------------- */
+function kadBacaan(a) {
+  const href = 'artikel/?a=' + encodeURIComponent(a.slug);
+  const g = a.gambar || a.gambar_besar;
+  return '<a class="kad-bacaan" href="' + esc(href) + '">' +
+    '<div class="ka-img">' + (g ? '<img src="' + esc(g) + '" alt="" loading="lazy">' : '<span class="ka-ganti" aria-hidden="true">K</span>') + '</div>' +
+    '<div class="ka-isi"><h3>' + esc(a.tajuk) + '</h3>' + (a.ringkasan ? '<p>' + esc(a.ringkasan) + '</p>' : '') +
+    '<span class="ka-baca">Baca artikel</span></div></a>';
 }
 function lukisArtikelUtama(senarai) {
   const sek = document.getElementById('artikel');
   if (!sek) return;
   // Backend lama tiada "artikel", atau belum ada artikel diterbitkan → sorok
   if (!Array.isArray(senarai) || !senarai.length) { sek.hidden = true; return; }
-  document.getElementById('artikelGrid').innerHTML = senarai.slice(0, 3).map(a => kadArtikel(a)).join('');
+  const trek = document.getElementById('artTrek');
+  const kawal = document.getElementById('artKawal');
+  trek.innerHTML = senarai.map(kadBacaan).join('');
   sek.hidden = false;
+  const gerakOk = () => !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const langkah = () => { const k = trek.querySelector('.kad-bacaan'); return k ? k.getBoundingClientRect().width + 16 : 300; };
+  const boleh = () => trek.scrollWidth > trek.clientWidth + 8;
+  const gerak = arah => {
+    const hujung = trek.scrollLeft + trek.clientWidth >= trek.scrollWidth - 8;
+    const cara = gerakOk() ? 'smooth' : 'auto';
+    if (arah > 0 && hujung) trek.scrollTo({ left: 0, behavior: cara });
+    else if (arah < 0 && trek.scrollLeft <= 4) trek.scrollTo({ left: trek.scrollWidth, behavior: cara });
+    else trek.scrollBy({ left: arah * langkah(), behavior: cara });
+  };
+  clearInterval(lukisArtikelUtama._p);
+  const henti = () => clearInterval(lukisArtikelUtama._p);
+  const mula = () => { henti(); if (gerakOk() && boleh() && !document.hidden) lukisArtikelUtama._p = setInterval(() => gerak(1), 5000); };
+  kawal.onclick = e => { const b = e.target.closest('button'); if (!b) return; gerak(Number(b.dataset.arah)); mula(); };
+  const semak = () => { kawal.hidden = !boleh(); };
+  semak();
+  if (!lukisArtikelUtama._siap) {
+    lukisArtikelUtama._siap = true;
+    ['mouseenter', 'touchstart', 'focusin'].forEach(ev => trek.addEventListener(ev, henti, { passive: true }));
+    ['mouseleave', 'touchend'].forEach(ev => trek.addEventListener(ev, () => { clearTimeout(lukisArtikelUtama._t); lukisArtikelUtama._t = setTimeout(lukisArtikelUtama._mula, 3000); }, { passive: true }));
+    window.addEventListener('resize', () => { lukisArtikelUtama._semak(); lukisArtikelUtama._mula(); });
+    document.addEventListener('visibilitychange', () => lukisArtikelUtama._mula());
+  }
+  lukisArtikelUtama._mula = mula; lukisArtikelUtama._semak = semak;
+  mula();
 }
 
 /* ---------------- Slider ---------------- */

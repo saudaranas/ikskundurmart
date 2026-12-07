@@ -1,6 +1,8 @@
 /* ============ IKS Kundur Mart – slider.js (hero slider kedai) ============
  * Tiada library. Slaid diurus dalam /admin/ → Slider (disimpan dalam Google Sheet).
- * Jika backend belum ada slaid, SLIDER_LALAI dipaparkan.
+ * Slaid poster: gambar (komputer 16:9, 1600×900) + gambar_mobile (telefon 4:5, 1080×1350).
+ *   Telefon (≤640px) dapat poster 4:5 melalui <picture>, bingkai jadi 4:5. Komputer 16:9.
+ * Jika backend belum ada slaid, SLIDER_LALAI (slaid teks) dipaparkan.
  */
 
 const SLIDER_LALAI = [
@@ -12,7 +14,7 @@ const SLIDER_LALAI = [
 const Slider = (() => {
   const SELANG = 5000;
   const kurangGerak = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const pautanSah = p => /^#[\w\-=.]{0,80}$/.test(p || '') || /^https:\/\/[^\s"'<>\\]+$/.test(p || '');
+  const pautanSah = p => /^#[\w\-=.]{0,80}$/.test(p || '') || /^\/(?!\/)[\w\-\/=.?&#%]{0,120}$/.test(p || '') || /^https:\/\/[^\s"'<>\\]+$/.test(p || '');
   const gambarSah = g => /^https:\/\/[^\s"'<>\\()]+$/.test(g || '');
   const anak = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -32,22 +34,49 @@ const Slider = (() => {
       '</div></div>';
   }
 
+  function htmlPoster(s, i, n) {
+    const alt = esc(s.tajuk || 'IKS Kundur');
+    const m = gambarSah(s.gambar_mobile) ? s.gambar_mobile : '';
+    const muat = i === 0 ? ' fetchpriority="high"' : '';
+    const img = m
+      ? '<picture><source media="(max-width: 640px)" data-srcset="' + esc(m) + '"><img alt="' + alt + '" decoding="async" data-src="' + esc(s.gambar) + '"' + muat + '></picture>'
+      : '<img class="tiada-m" alt="' + alt + '" decoding="async" data-src="' + esc(s.gambar) + '"' + muat + '>';
+    let isi = img;
+    if (pautanSah(s.pautan)) {
+      const luar = /^https:/.test(s.pautan) && s.pautan.indexOf(location.origin) !== 0;
+      isi = '<a href="' + esc(s.pautan) + '"' + (luar ? ' target="_blank" rel="noopener"' : '') + '>' + img + '</a>';
+    }
+    return '<div class="slaid slaid-poster" role="group" aria-roledescription="slaid" aria-label="' + (i + 1) + ' daripada ' + n + '">' + isi + '</div>';
+  }
+
   /** Pasang slider dalam el. Pulangkan objek { henti() }. */
   function pasang(el, senarai, pilihan) {
     pilihan = pilihan || {};
     if (el._slider) el._slider.henti();
-    const slaid = (senarai || []).filter(s => s && (s.tajuk || gambarSah(s.gambar)));
+    let slaid = (senarai || []).filter(s => s && (s.tajuk || gambarSah(s.gambar)));
+    // Ada poster bergambar → mod poster (slaid tanpa gambar tidak dipapar)
+    const poster = slaid.filter(s => gambarSah(s.gambar));
+    const modPoster = poster.length > 0;
+    if (modPoster) slaid = poster;
     if (!slaid.length) { el.innerHTML = ''; el.hidden = true; return null; }
     el.hidden = false;
     const n = slaid.length;
     const statik = !!pilihan.statik;
-    el.innerHTML =
-      '<div class="slider-trek">' + slaid.map((s, i) => htmlSlaid(s, i, n)).join('') + '</div>' +
-      (n > 1 ?
-        '<button class="slider-anak kiri" type="button" aria-label="Slaid sebelum">' + anak + '</button>' +
-        '<button class="slider-anak kanan" type="button" aria-label="Slaid seterusnya">' + anak + '</button>' +
-        '<div class="slider-titik">' + slaid.map((s, i) => '<button type="button" data-i="' + i + '" aria-label="Slaid ' + (i + 1) + '"></button>').join('') + '</div>'
-        : '');
+    const anakKiri = '<button class="slider-anak kiri" type="button" aria-label="Slaid sebelum">' + anak + '</button>';
+    const anakKanan = '<button class="slider-anak kanan" type="button" aria-label="Slaid seterusnya">' + anak + '</button>';
+    const titikHtml = '<div class="slider-titik">' + slaid.map((s, i) => '<button type="button" data-i="' + i + '" aria-label="Slaid ' + (i + 1) + '"></button>').join('') + '</div>';
+    el.classList.toggle('mod-poster', modPoster);
+    if (modPoster) {
+      const adaMobile = slaid.some(s => gambarSah(s.gambar_mobile));
+      el.innerHTML = '<div class="wrap">' +
+        '<div class="slaid-bingkai' + (adaMobile ? ' ada-mobile' : '') + '"><div class="slider-trek">' + slaid.map((s, i) => htmlPoster(s, i, n)).join('') + '</div></div>' +
+        (n > 1 ? '<div class="slider-kawalan">' + anakKiri + titikHtml + anakKanan + '</div>' : '') +
+        '</div>';
+    } else {
+      el.innerHTML =
+        '<div class="slider-trek">' + slaid.map((s, i) => htmlSlaid(s, i, n)).join('') + '</div>' +
+        (n > 1 ? anakKiri + anakKanan + titikHtml : '');
+    }
     el.setAttribute('aria-roledescription', 'karusel');
     const trek = el.querySelector('.slider-trek');
     const kepingan = [...trek.children];
@@ -55,7 +84,9 @@ const Slider = (() => {
     let kini = 0, pemasa = null, jeda = 0, mati = false;
 
     const muatGambar = i => {
-      const img = kepingan[(i + n) % n].querySelector('img[data-src]');
+      const k = kepingan[(i + n) % n];
+      k.querySelectorAll('source[data-srcset]').forEach(so => { so.srcset = so.dataset.srcset; so.removeAttribute('data-srcset'); });
+      const img = k.querySelector('img[data-src]');
       if (img) { img.src = img.dataset.src; img.removeAttribute('data-src'); }
     };
     const pergi = (i, segera) => {
@@ -68,7 +99,7 @@ const Slider = (() => {
         k.setAttribute('aria-hidden', String(!aktif));
         k.querySelectorAll('a,button').forEach(a => { a.tabIndex = aktif ? 0 : -1; });
       });
-      el.classList.toggle('terang', kepingan[kini].classList.contains('w-santan'));
+      el.classList.toggle('terang', modPoster || kepingan[kini].classList.contains('w-santan'));
       titik.forEach((t, j) => t.setAttribute('aria-current', j === kini ? 'true' : 'false'));
     };
     const berhenti = () => { clearInterval(pemasa); pemasa = null; };
