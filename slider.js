@@ -92,7 +92,7 @@ const Slider = (() => {
     const pergi = (i, segera) => {
       kini = (i + n) % n;
       muatGambar(kini); if (n > 1) muatGambar(kini + 1);
-      trek.style.transition = segera || kurangGerak() ? 'none' : '';
+      trek.style.transition = segera ? 'none' : '';
       trek.style.transform = 'translateX(' + (-100 * kini) + '%)';
       kepingan.forEach((k, j) => {
         const aktif = j === kini;
@@ -105,7 +105,7 @@ const Slider = (() => {
     const berhenti = () => { clearInterval(pemasa); pemasa = null; };
     const mula = () => {
       berhenti();
-      if (mati || statik || n < 2 || jeda || kurangGerak() || document.hidden) return;
+      if (mati || statik || n < 2 || jeda || document.hidden) return;
       pemasa = setInterval(() => pergi(kini + 1), SELANG);
     };
     const tahan = () => { jeda++; berhenti(); };

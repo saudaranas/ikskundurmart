@@ -325,7 +325,6 @@ td.n, th.n { text-align: right; white-space: nowrap; }
   .slaid-isi { padding-bottom: 3rem; }
   .slaid.ada-gambar::after { background: linear-gradient(90deg, rgba(40, 20, 10, .85) 0%, rgba(40, 20, 10, .55) 50%, rgba(40, 20, 10, .2) 100%); }
 }
-@media (prefers-reduced-motion: reduce) { .slider-trek, .slider-titik button::before { transition: none; } }
 
 /* Mod poster: komputer 16:9 (1600×900), telefon 4:5 (1080×1350) melalui <picture> */
 .slider.mod-poster { background: transparent; color: var(--gula); padding: 1rem 0 .25rem; overflow: visible; }

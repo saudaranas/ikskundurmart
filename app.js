@@ -95,7 +95,7 @@ function lukisArtikelUtama(senarai) {
   const kawal = document.getElementById('artKawal');
   const L = lukisArtikelUtama;
   const KELAJUAN = 32; // piksel sesaat
-  const gerakOk = () => !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const gerakOk = () => true; /* Sentiasa bergerak (permintaan pemilik), walaupun telefon set kurangkan animasi */
   const st = L._st = L._st || { pos: 0, setW: 0, gelung: false, jeda: 0, auto: false, raf: 0, t0: 0, tSambung: 0, tPanah: 0 };
 
   const langkah = () => { const k = trek.querySelector('.kad-bacaan'); return k ? k.getBoundingClientRect().width + parseFloat(getComputedStyle(trek).columnGap || 16) : 300; };
