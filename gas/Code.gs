@@ -17,14 +17,16 @@ const TAB = {
   Pesanan: ['no', 'tarikh', 'nama', 'telefon', 'alamat', 'poskod', 'negeri', 'zon', 'item', 'berat_g', 'subtotal', 'kos_pos',
             'jumlah', 'bukti', 'status', 'tracking', 'tarikh_bayar', 'stok_ditolak', 'catatan', 'dikemaskini'],
   Jualan:  ['no', 'tarikh', 'item', 'jumlah', 'bayaran', 'tunai', 'baki'],
-  Tetapan: ['kunci', 'nilai']
+  Tetapan: ['kunci', 'nilai'],
+  Artikel: ['id', 'slug', 'tajuk', 'ringkasan', 'gambar', 'isi', 'terbit', 'tarikh', 'dikemaskini']
 };
 /* Lajur yang mesti kekal teks (supaya 0 di depan & tarikh tidak diubah oleh Sheets) */
 const LAJUR_TEKS = {
   Pesanan: ['no', 'tarikh', 'telefon', 'poskod', 'tracking', 'tarikh_bayar', 'dikemaskini'],
   Jualan: ['no', 'tarikh'],
   Produk: ['id', 'dikemaskini'],
-  Tetapan: ['kunci', 'nilai']
+  Tetapan: ['kunci', 'nilai'],
+  Artikel: ['id', 'slug', 'tajuk', 'ringkasan', 'gambar', 'isi', 'tarikh', 'dikemaskini']
 };
 
 const TETAPAN_ASAL = {
@@ -74,6 +76,8 @@ const AKSI = {
   /* Awam (kedai) */
   produk: aksiProduk,
   slider: () => ({ slider: sliderAktif() }),
+  artikel: d => ({ artikel: senaraiArtikel(true, false).slice(0, Math.max(1, Math.min(100, nombor(d.had) || 100))) }),
+  artikelSatu: aksiArtikelSatu,
   pesan: aksiPesan,
   /* Admin (perlu pin ADMIN_PIN) */
   aLogin: d => { semakPin(d, ['ADMIN_PIN']); return {}; },
@@ -85,6 +89,9 @@ const AKSI = {
   aTetapanSimpan: aksiTetapanSimpan,
   aSlider: d => { semakPin(d, ['ADMIN_PIN']); return { slider: bacaSlider() }; },
   aSliderSimpan: aksiSliderSimpan,
+  aArtikel: d => { semakPin(d, ['ADMIN_PIN']); return { artikel: senaraiArtikel(false, true) }; },
+  aArtikelSimpan: aksiArtikelSimpan,
+  aArtikelPadam: aksiArtikelPadam,
   aPesanan: aksiPesanan,
   aBukti: aksiBukti,
   aStatus: aksiStatus,
@@ -103,7 +110,7 @@ function ss() { return SpreadsheetApp.getActiveSpreadsheet(); }
 /** Boleh juga dijalankan manual dari editor (pilih pastikanTab → Run) */
 function pastikanTab() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('tab_ok_v1')) return;
+  if (cache.get('tab_ok_v2')) return;
   const book = ss();
   Object.keys(TAB).forEach(nama => {
     let sh = book.getSheetByName(nama);
@@ -135,7 +142,7 @@ function pastikanTab() {
   // Padam Sheet1 kosong jika ada
   const s1 = book.getSheetByName('Sheet1') || book.getSheetByName('Helaian1');
   if (s1 && s1.getLastRow() === 0 && book.getSheets().length > 1) book.deleteSheet(s1);
-  cache.put('tab_ok_v1', '1', 21600);
+  cache.put('tab_ok_v2', '1', 21600);
 }
 
 function tajuk(sh) { return sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String); }
@@ -259,7 +266,7 @@ function senaraiProduk(aktifSahaja) {
 }
 
 function aksiProduk() {
-  return { produk: senaraiProduk(true), tetapan: tetapanAwam(bacaTetapan()), slider: sliderAktif() };
+  return { produk: senaraiProduk(true), tetapan: tetapanAwam(bacaTetapan()), slider: sliderAktif(), artikel: senaraiArtikel(true, false).slice(0, 3) };
 }
 
 /* ------------------------------------------------------------------ */
@@ -381,6 +388,95 @@ function ubahStok(item, tanda) {
     kemaskini('Produk', r._baris, { stok: baru });
     r.stok = baru;
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* Artikel – isi disimpan sebagai Markdown terhad (dipapar selamat     */
+/* oleh artikel-md.js; HTML mentah tidak dipapar).                      */
+/* ------------------------------------------------------------------ */
+const ARTIKEL_ISI_MAKS = 40000;
+
+/** Isi disimpan sebagai rentetan JSON supaya baris yang bermula "-", "=" atau "+" tidak dibaca sebagai formula oleh Sheets */
+function isiKeSel(t) { return JSON.stringify(String(t || '')); }
+function isiDariSel(v) {
+  const s = String(v == null ? '' : v);
+  if (s.charAt(0) === '"') { try { return String(JSON.parse(s)); } catch (e) {} }
+  return s;
+}
+
+function slugDari(t) {
+  return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80).replace(/-+$/, '');
+}
+
+function tarikhArtikel(v) {
+  const s = String(v == null ? '' : v).slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+}
+
+function bersihArtikel(r, denganIsi) {
+  const o = {
+    id: String(r.id), slug: String(r.slug || ''), tajuk: String(r.tajuk || ''), ringkasan: String(r.ringkasan || ''),
+    gambar: /^https:\/\//.test(String(r.gambar || '')) ? String(r.gambar) : '',
+    terbit: r.terbit === true || String(r.terbit).toLowerCase() === 'true' || String(r.terbit) === '1' || String(r.terbit).toLowerCase() === 'ya',
+    tarikh: tarikhArtikel(r.tarikh)
+  };
+  if (denganIsi) o.isi = isiDariSel(r.isi);
+  return o;
+}
+
+function senaraiArtikel(terbitSahaja, denganIsi) {
+  return baca('Artikel').filter(r => r.id && r.slug && r.tajuk).map(r => bersihArtikel(r, denganIsi))
+    .filter(a => !terbitSahaja || a.terbit)
+    .sort((a, b) => (b.tarikh || '').localeCompare(a.tarikh || '') || a.tajuk.localeCompare(b.tajuk));
+}
+
+function aksiArtikelSatu(d) {
+  const slug = String(d.slug || '').toLowerCase().slice(0, 80);
+  const r = baca('Artikel').filter(x => String(x.slug) === slug)[0];
+  const a = r ? bersihArtikel(r, true) : null;
+  if (!a || !a.terbit) throw new Error('Artikel tidak dijumpai.');
+  return { artikel: a };
+}
+
+function aksiArtikelSimpan(d) {
+  semakPin(d, ['ADMIN_PIN']);
+  const m = d.artikel || {};
+  const tajuk = teksBersih(m.tajuk, 120);
+  if (!tajuk) throw new Error('Tajuk artikel diperlukan.');
+  const gambar = String(m.gambar || '').trim();
+  if (gambar && !/^https:\/\/[^\s"'<>\\()]{1,490}$/.test(gambar)) throw new Error('URL gambar muka mesti bermula https://');
+  let isi = String(m.isi == null ? '' : m.isi).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '');
+  if (isi.length > ARTIKEL_ISI_MAKS) throw new Error('Isi artikel terlalu panjang (maksimum ' + ARTIKEL_ISI_MAKS + ' aksara).');
+  const tarikh = tarikhArtikel(m.tarikh) || hariIni();
+  const terbit = m.terbit === true || m.terbit === 'true';
+  const lock = kunci();
+  try {
+    const rows = baca('Artikel');
+    const id = String(m.id || '');
+    const r = id ? rows.filter(x => String(x.id) === id)[0] : null;
+    if (id && !r) throw new Error('Artikel tidak dijumpai. Muat semula halaman.');
+    let slug = slugDari(m.slug) || slugDari(tajuk) || ('artikel-' + Date.now().toString(36));
+    const guna = rows.filter(x => x !== r).map(x => String(x.slug));
+    let asal = slug, n = 2;
+    while (guna.indexOf(slug) >= 0) slug = asal.slice(0, 75) + '-' + (n++);
+    const o = { slug: slug, tajuk: tajuk, ringkasan: teksBersih(m.ringkasan, 300), gambar: gambar,
+      isi: isiKeSel(isi), terbit: terbit ? 'TRUE' : 'FALSE', tarikh: tarikh, dikemaskini: sekarang() };
+    if (r) kemaskini('Artikel', r._baris, o);
+    else tambah('Artikel', Object.assign({ id: 'A' + Date.now().toString(36).toUpperCase() }, o));
+  } finally { lock.releaseLock(); }
+  return { artikel: senaraiArtikel(false, true) };
+}
+
+function aksiArtikelPadam(d) {
+  semakPin(d, ['ADMIN_PIN']);
+  const lock = kunci();
+  try {
+    const r = baca('Artikel').filter(x => String(x.id) === String(d.id || ''))[0];
+    if (!r) throw new Error('Artikel tidak dijumpai.');
+    ss().getSheetByName('Artikel').deleteRow(r._baris);
+  } finally { lock.releaseLock(); }
+  return { artikel: senaraiArtikel(false, true) };
 }
 
 /* ------------------------------------------------------------------ */

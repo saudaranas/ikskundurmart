@@ -52,6 +52,7 @@ async function muat() {
         const sasaran = baru || SLIDER_LALAI;
         if (JSON.stringify(sasaran) !== JSON.stringify(S.slider)) pasangSlider(sasaran);
       }
+      lukisArtikelUtama(j.artikel);
     } catch (e) { ralat = e.message; }
   }
   if (S.contoh) S.produk = PRODUK_CONTOH;
@@ -66,6 +67,23 @@ async function muat() {
   simpanTroli();
   lukisKategori(); lukisGrid();
   if (/^#p=/.test(location.hash)) bukaProduk(decodeURIComponent(location.hash.slice(3)));
+}
+
+/* ---------------- Artikel terkini (laman utama) ---------------- */
+function kadArtikel(a, awalan) {
+  const href = (awalan || '') + 'artikel/?a=' + encodeURIComponent(a.slug);
+  return '<a class="kad-artikel" href="' + esc(href) + '">' +
+    (a.gambar ? '<img src="' + esc(a.gambar) + '" alt="" loading="lazy">' : '') +
+    '<span class="isi">' + (a.tarikh ? '<time datetime="' + esc(a.tarikh) + '">' + esc(tarikhPapar(a.tarikh)) + '</time>' : '') +
+      '<b>' + esc(a.tajuk) + '</b>' + (a.ringkasan ? '<span class="ringkas-teks">' + esc(a.ringkasan) + '</span>' : '') + '</span></a>';
+}
+function lukisArtikelUtama(senarai) {
+  const sek = document.getElementById('artikel');
+  if (!sek) return;
+  // Backend lama tiada "artikel", atau belum ada artikel diterbitkan → sorok
+  if (!Array.isArray(senarai) || !senarai.length) { sek.hidden = true; return; }
+  document.getElementById('artikelGrid').innerHTML = senarai.slice(0, 3).map(a => kadArtikel(a)).join('');
+  sek.hidden = false;
 }
 
 /* ---------------- Slider ---------------- */

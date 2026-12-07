@@ -1,7 +1,7 @@
 /* ============ IKS Kundur Mart – admin.js ============ */
 
-const A = { pin: '', tab: 'pesanan', tapis: 'Menunggu Semakan', pesanan: [], produk: [], tetapan: {}, slider: [] };
-const TAB_ADMIN = [['pesanan', 'Pesanan'], ['produk', 'Produk'], ['slider', 'Slider'], ['pos', 'Kos pos'], ['kedai', 'Kedai'], ['laporan', 'Laporan']];
+const A = { pin: '', tab: 'pesanan', tapis: 'Menunggu Semakan', pesanan: [], produk: [], tetapan: {}, slider: [], artikel: [] };
+const TAB_ADMIN = [['pesanan', 'Pesanan'], ['produk', 'Produk'], ['slider', 'Slider'], ['artikel', 'Artikel'], ['pos', 'Kos pos'], ['kedai', 'Kedai'], ['laporan', 'Laporan']];
 const KELAS_STATUS = { 'Menunggu Semakan': 'semak', 'Dibayar': 'bayar', 'Dihantar': 'hantar', 'Batal': 'batal' };
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -29,7 +29,7 @@ function pilihTab(t) {
   document.querySelectorAll('.tab [data-t]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.t === t)));
   const isi = document.getElementById('isi');
   isi.innerHTML = '<p class="kosong"><span class="pusing"></span> Memuatkan…</p>';
-  ({ pesanan: tabPesanan, produk: tabProduk, slider: tabSlider, pos: tabPos, kedai: tabKedai, laporan: () => lukisLaporan(isi, 'aLaporan', A.pin) })[t]();
+  ({ pesanan: tabPesanan, produk: tabProduk, slider: tabSlider, artikel: tabArtikel, pos: tabPos, kedai: tabKedai, laporan: () => lukisLaporan(isi, 'aLaporan', A.pin) })[t]();
 }
 
 async function panggil(aksi, data) { return api(aksi, Object.assign({ pin: A.pin }, data || {})); }
@@ -365,5 +365,117 @@ function borangSlaid(i) {
   if (pd) pd.onclick = () => {
     if (!confirm('Padam slaid ini? (Untuk sorok sementara, nyahtanda "Aktif" sahaja.)')) return;
     simpanSlider(A.slider.filter((x, j) => j !== i), 'Slaid dipadam', r);
+  };
+}
+
+/* =========================== ARTIKEL =========================== */
+function slugDari(t) {
+  return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80).replace(/-+$/, '');
+}
+
+async function tabArtikel() {
+  try { A.artikel = (await panggil('aArtikel')).artikel || []; }
+  catch (e) { isi().innerHTML = ralatHtml(ralatBackendLama(e.message)); return; }
+  lukisArtikel();
+}
+
+function lukisArtikel() {
+  isi().innerHTML =
+    '<div class="deret antara" style="margin-bottom:1rem"><h2 style="margin:0">Artikel (' + A.artikel.length + ')</h2>' +
+    '<button class="btn" type="button" id="tambahArtikel">+ Tulis artikel</button></div>' +
+    (A.artikel.length ? A.artikel.map(a =>
+      '<div class="kotak baris-produk">' +
+        (a.gambar ? '<img class="mini" src="' + esc(a.gambar) + '" alt="">' : '<div class="mini slaid-mini w-gula"></div>') +
+        '<div><b>' + esc(a.tajuk) + '</b> ' + (a.terbit ? '<span class="pil bayar">Diterbitkan</span>' : '<span class="pil mati">Draf</span>') +
+          '<div class="kecil">' + esc(tarikhPapar(a.tarikh)) + ' · /artikel/?a=' + esc(a.slug) + '</div></div>' +
+        '<div class="deret" style="gap:.3rem">' +
+          (a.terbit ? '<a class="btn kedua kecil" href="../artikel/?a=' + esc(encodeURIComponent(a.slug)) + '" target="_blank" rel="noopener">Lihat</a>' : '') +
+          '<button class="btn kedua kecil" type="button" data-id="' + esc(a.id) + '">Ubah</button></div>' +
+      '</div>').join('') : '<p class="kosong">Belum ada artikel. Bahagian Artikel di laman utama disorok sehingga ada artikel diterbitkan.</p>');
+  document.getElementById('tambahArtikel').onclick = () => borangArtikel({ terbit: false, tarikh: hariIniMY() });
+  isi().querySelectorAll('[data-id]').forEach(b => { b.onclick = () => borangArtikel(A.artikel.filter(a => a.id === b.dataset.id)[0]); });
+}
+
+function borangArtikel(a) {
+  buka(
+    '<div class="dlg-kepala"><h2>' + (a.id ? 'Ubah artikel' : 'Artikel baharu') + '</h2><button class="x" type="button" onclick="tutup()">×</button></div>' +
+    '<form class="borang" id="fArtikel">' +
+      '<label>Tajuk<input name="tajuk" required maxlength="120" value="' + esc(a.tajuk) + '"></label>' +
+      '<div class="dua"><label>Slug (alamat)<input name="slug" maxlength="80" pattern="[a-z0-9\\-]*" value="' + esc(a.slug) + '" placeholder="auto dari tajuk"></label>' +
+        '<label>Tarikh<input name="tarikh" type="date" value="' + esc(a.tarikh || hariIniMY()) + '"></label></div>' +
+      '<p class="kecil" style="margin:-.4rem 0 0" id="contohAlamat"></p>' +
+      '<label>Ringkasan (dipapar dalam senarai &amp; carian Google, maks 300 aksara)<textarea name="ringkasan" maxlength="300" rows="2">' + esc(a.ringkasan) + '</textarea></label>' +
+      '<div><b>Gambar muka</b><div class="deret" style="margin-top:.4rem"><span id="pratontonMuka"></span>' +
+        '<label class="btn kedua kecil">Muat naik gambar<input type="file" accept="image/*" id="failMuka" hidden></label>' +
+        '<button class="btn kedua kecil" type="button" id="buangMuka">Buang</button></div>' +
+        '<label style="margin-top:.5rem">atau URL gambar<input name="gambar" type="url" placeholder="https://" value="' + esc(a.gambar) + '"></label></div>' +
+      '<div><b>Isi artikel</b>' +
+        '<p class="kecil" style="margin:.2rem 0 .5rem">## Tajuk kecil · **tebal** · *condong* · - senarai · 1. senarai bernombor · &gt; petikan · [teks](https://pautan) · ![keterangan](https://gambar). Baris kosong = perenggan baharu. ' +
+        '<label class="btn kedua kecil" style="display:inline-flex;font-weight:800">Masukkan gambar<input type="file" accept="image/*" id="failIsi" hidden></label></p>' +
+        '<div class="penulis"><textarea name="isi" id="isiArtikel" aria-label="Isi artikel">' + esc(a.isi) + '</textarea>' +
+        '<div><div class="kecil" style="margin-bottom:.3rem">Pratonton</div><div class="pratonton-artikel artikel-isi" id="pratontonIsi"></div></div></div></div>' +
+      '<label class="cek"><input type="checkbox" name="terbit"' + (a.terbit ? ' checked' : '') + '> Terbitkan (dipapar di laman)</label>' +
+      '<div id="ralatArtikel"></div>' +
+      '<div class="deret antara">' + (a.id ? '<button class="btn bahaya" type="button" id="padamArtikel">Padam</button>' : '<span></span>') +
+        '<button class="btn" type="submit">Simpan</button></div>' +
+    '</form>', 'sangat-lebar');
+  const f = document.getElementById('fArtikel');
+  const r = document.getElementById('ralatArtikel');
+  let slugManual = !!a.slug;
+  const alamat = () => { document.getElementById('contohAlamat').textContent = 'Alamat: ' + location.origin + '/artikel/?a=' + (f.slug.value || slugDari(f.tajuk.value) || '…'); };
+  const muka = () => {
+    const g = f.gambar.value.trim();
+    document.getElementById('pratontonMuka').innerHTML = g ? '<img class="pratonton" src="' + esc(g) + '" alt="">' : '<span class="kecil">Tiada gambar</span>';
+  };
+  const pratonton = () => { document.getElementById('pratontonIsi').innerHTML = ArtikelMD.html(f.isi.value) || '<p class="kecil">Kosong</p>'; };
+  f.tajuk.oninput = () => { if (!slugManual) f.slug.value = slugDari(f.tajuk.value); alamat(); };
+  f.slug.oninput = () => { slugManual = !!f.slug.value; alamat(); };
+  f.slug.onblur = () => { f.slug.value = slugDari(f.slug.value); alamat(); };
+  f.gambar.oninput = muka;
+  let tunda = null;
+  f.isi.oninput = () => { clearTimeout(tunda); tunda = setTimeout(pratonton, 150); };
+  alamat(); muka(); pratonton();
+  document.getElementById('buangMuka').onclick = () => { f.gambar.value = ''; muka(); };
+  const muatNaik = async (fail, nama) => {
+    r.innerHTML = '<div class="mesej ok"><span class="pusing"></span> Memuat naik gambar…</div>';
+    const data = await kecilkanGambar(fail, 1600, 0.84);
+    const j = await panggil('aGambar', { data: data, nama: nama });
+    r.innerHTML = '';
+    return j.url;
+  };
+  document.getElementById('failMuka').onchange = async e => {
+    const fail = e.target.files[0]; if (!fail) return;
+    try { f.gambar.value = await muatNaik(fail, 'artikel'); muka(); r.innerHTML = '<div class="mesej ok">Gambar dimuat naik. Tekan Simpan.</div>'; }
+    catch (x) { r.innerHTML = ralatHtml(x.message); }
+  };
+  document.getElementById('failIsi').onchange = async e => {
+    const fail = e.target.files[0]; if (!fail) return;
+    try {
+      const url = await muatNaik(fail, 'artikel-isi');
+      const t = f.isi, p = t.selectionStart || t.value.length;
+      const sisip = '\n\n![](' + url + ')\n\n';
+      t.value = t.value.slice(0, p) + sisip + t.value.slice(p);
+      pratonton(); r.innerHTML = '<div class="mesej ok">Gambar dimasukkan. Tulis keterangan di antara [ ] jika mahu.</div>';
+    } catch (x) { r.innerHTML = ralatHtml(x.message); }
+    e.target.value = '';
+  };
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(f));
+    d.terbit = f.terbit.checked; d.id = a.id || '';
+    d.slug = slugDari(d.slug) || slugDari(d.tajuk);
+    if (d.gambar && !/^https:\/\//.test(d.gambar.trim())) { r.innerHTML = ralatHtml('URL gambar mesti bermula https://'); return; }
+    const b = f.querySelector('[type=submit]'); b.disabled = true;
+    try {
+      A.artikel = (await panggil('aArtikelSimpan', { artikel: d })).artikel || [];
+      tutup(); lukisArtikel(); toast(d.terbit ? 'Artikel disimpan & diterbitkan' : 'Draf disimpan');
+    } catch (x) { r.innerHTML = ralatHtml(ralatBackendLama(x.message)); b.disabled = false; }
+  };
+  const pd = document.getElementById('padamArtikel');
+  if (pd) pd.onclick = async () => {
+    if (!confirm('Padam artikel "' + a.tajuk + '"? (Untuk sorok sahaja, nyahtanda "Terbitkan".)')) return;
+    try { A.artikel = (await panggil('aArtikelPadam', { id: a.id })).artikel || []; tutup(); lukisArtikel(); toast('Artikel dipadam'); }
+    catch (x) { r.innerHTML = ralatHtml(x.message); }
   };
 }

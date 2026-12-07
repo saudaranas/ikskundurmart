@@ -37,6 +37,12 @@ Ikut **[gas/SETUP.md](gas/SETUP.md)**. Ringkasnya:
 
 Sebelum `GAS_URL` diisi atau sebelum ada produk, kedai memaparkan produk **contoh** dan pesanan tidak boleh dihantar.
 
+## Slider & artikel
+
+- **Slider** (atas laman utama): urus dalam `/admin/` → *Slider* (maks 8 slaid, gambar sendiri, tajuk, ayat kecil, butang). Disimpan dalam tab `Tetapan`, kunci `slider` (JSON). Tiada slaid → 3 slaid lalai dalam `slider.js`.
+- **Artikel**: `/admin/` → *Artikel* (Markdown terhad, pratonton langsung). Disimpan dalam tab `Artikel` (dicipta automatik). Laman: `/artikel/` dan `/artikel/?a=slug`. Bahagian Artikel di laman utama disorok sehingga ada artikel diterbitkan.
+- Selepas `Code.gs` dikemas kini: Deploy → Manage deployments → Edit (deployment sedia ada) → Version: New version → Deploy. URL kekal.
+
 ## Keselamatan
 
 - PIN hanya dalam Script Properties, disemak di pelayan. Tiada PIN atau nombor telefon dalam repo.
