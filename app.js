@@ -70,11 +70,15 @@ async function muat() {
   if (/^#p=/.test(location.hash)) bukaProduk(decodeURIComponent(location.hash.slice(3)));
 }
 
-/* ---------------- Artikel (laman utama): carousel kad 1:1, auto setiap 5 saat ---------------- */
-function kadBacaan(a) {
+/* ---------------- Artikel (laman utama): carousel kad 1:1, bergerak perlahan berterusan ----------------
+   - Kalau semua kad muat: kad di tengah, statik, tiada anak panah.
+   - Kalau melimpah: set kad digandakan dan trek bergerak perlahan (gelung tanpa sambungan),
+     berhenti bila hover/sentuh/fokus, sambung semula selepas itu. Anak panah tetap berfungsi.
+   - prefers-reduced-motion: tiada gerakan automatik, tiada gandaan. */
+function kadBacaan(a, salinan) {
   const href = 'artikel/?a=' + encodeURIComponent(a.slug);
   const g = a.gambar || a.gambar_besar;
-  return '<a class="kad-bacaan" href="' + esc(href) + '">' +
+  return '<a class="kad-bacaan" href="' + esc(href) + '"' + (salinan ? ' aria-hidden="true" tabindex="-1" data-salinan="1"' : '') + '>' +
     '<div class="ka-img">' + (g ? '<img src="' + esc(g) + '" alt="" loading="lazy">' : '<span class="ka-ganti" aria-hidden="true">K</span>') + '</div>' +
     '<div class="ka-isi"><h3>' + esc(a.tajuk) + '</h3>' + (a.ringkasan ? '<p>' + esc(a.ringkasan) + '</p>' : '') +
     '<span class="ka-baca">Baca artikel</span></div></a>';
@@ -86,35 +90,100 @@ function lukisArtikelUtama(senarai) {
   const nav = document.getElementById('navArtikel');
   if (!Array.isArray(senarai) || !senarai.length) { sek.hidden = true; if (nav) nav.hidden = true; return; }
   if (nav) nav.hidden = false;
+  sek.hidden = false;
   const trek = document.getElementById('artTrek');
   const kawal = document.getElementById('artKawal');
-  trek.innerHTML = senarai.map(kadBacaan).join('');
-  sek.hidden = false;
+  const L = lukisArtikelUtama;
+  const KELAJUAN = 32; // piksel sesaat
   const gerakOk = () => !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const langkah = () => { const k = trek.querySelector('.kad-bacaan'); return k ? k.getBoundingClientRect().width + 16 : 300; };
-  const boleh = () => trek.scrollWidth > trek.clientWidth + 8;
+  const st = L._st = L._st || { pos: 0, setW: 0, gelung: false, jeda: 0, auto: false, raf: 0, t0: 0, tSambung: 0, tPanah: 0 };
+
+  const langkah = () => { const k = trek.querySelector('.kad-bacaan'); return k ? k.getBoundingClientRect().width + parseFloat(getComputedStyle(trek).columnGap || 16) : 300; };
+
+  // Bina semula trek: satu set dahulu, ukur, gandakan kalau melimpah
+  const bina = () => {
+    cancelAnimationFrame(st.raf); st.auto = false;
+    trek.classList.remove('trek-tengah', 'gelung');
+    trek.innerHTML = senarai.map(a => kadBacaan(a, false)).join('');
+    const limpah = trek.scrollWidth > trek.clientWidth + 8;
+    st.gelung = limpah && gerakOk();
+    if (!limpah) trek.classList.add('trek-tengah');
+    if (st.gelung) {
+      trek.insertAdjacentHTML('beforeend', senarai.map(a => kadBacaan(a, true)).join(''));
+      trek.classList.add('gelung');
+      const kad = trek.querySelectorAll('.kad-bacaan');
+      st.setW = kad[senarai.length].offsetLeft - kad[0].offsetLeft;
+      st.pos = 0; trek.scrollLeft = 0;
+    }
+    kawal.hidden = !limpah;
+    mula();
+  };
+
+  const balut = () => { // kekalkan kedudukan dalam julat gelung
+    if (!st.gelung || !st.setW) return;
+    let x = trek.scrollLeft;
+    if (x < 1) x += st.setW;
+    else if (x >= st.setW * 2 - trek.clientWidth - 1) x -= st.setW;
+    if (x !== trek.scrollLeft) trek.scrollLeft = x;
+  };
+
+  const tik = t => {
+    if (!st.auto) return;
+    const dt = st.t0 ? Math.min(t - st.t0, 64) : 16; st.t0 = t;
+    st.pos += KELAJUAN * dt / 1000;
+    if (st.pos >= st.setW) st.pos -= st.setW;
+    trek.scrollLeft = st.pos;
+    st.raf = requestAnimationFrame(tik);
+  };
+  function mula() {
+    cancelAnimationFrame(st.raf); st.auto = false;
+    if (!st.gelung || st.jeda > 0 || document.hidden || Date.now() < st.tPanah) return;
+    st.pos = trek.scrollLeft; if (st.pos >= st.setW) st.pos -= st.setW;
+    st.auto = true; st.t0 = 0; st.raf = requestAnimationFrame(tik);
+  }
+  const henti = () => { cancelAnimationFrame(st.raf); st.auto = false; };
+  const sambungNanti = (ms) => { clearTimeout(st.tSambung); st.tSambung = setTimeout(mula, ms); };
+
   const gerak = arah => {
-    const hujung = trek.scrollLeft + trek.clientWidth >= trek.scrollWidth - 8;
     const cara = gerakOk() ? 'smooth' : 'auto';
+    if (st.gelung) {
+      henti();
+      if (arah < 0 && trek.scrollLeft - langkah() < 1) trek.scrollLeft += st.setW;
+      if (arah > 0 && trek.scrollLeft + langkah() >= st.setW * 2 - trek.clientWidth - 1) trek.scrollLeft -= st.setW;
+      trek.scrollBy({ left: arah * langkah(), behavior: cara });
+      st.tPanah = Date.now() + 2500; sambungNanti(2600);
+      return;
+    }
+    const hujung = trek.scrollLeft + trek.clientWidth >= trek.scrollWidth - 8;
     if (arah > 0 && hujung) trek.scrollTo({ left: 0, behavior: cara });
     else if (arah < 0 && trek.scrollLeft <= 4) trek.scrollTo({ left: trek.scrollWidth, behavior: cara });
     else trek.scrollBy({ left: arah * langkah(), behavior: cara });
   };
-  clearInterval(lukisArtikelUtama._p);
-  const henti = () => clearInterval(lukisArtikelUtama._p);
-  const mula = () => { henti(); if (gerakOk() && boleh() && !document.hidden) lukisArtikelUtama._p = setInterval(() => gerak(1), 5000); };
-  kawal.onclick = e => { const b = e.target.closest('button'); if (!b) return; gerak(Number(b.dataset.arah)); mula(); };
-  const semak = () => { kawal.hidden = !boleh(); };
-  semak();
-  if (!lukisArtikelUtama._siap) {
-    lukisArtikelUtama._siap = true;
-    ['mouseenter', 'touchstart', 'focusin'].forEach(ev => trek.addEventListener(ev, henti, { passive: true }));
-    ['mouseleave', 'touchend'].forEach(ev => trek.addEventListener(ev, () => { clearTimeout(lukisArtikelUtama._t); lukisArtikelUtama._t = setTimeout(lukisArtikelUtama._mula, 3000); }, { passive: true }));
-    window.addEventListener('resize', () => { lukisArtikelUtama._semak(); lukisArtikelUtama._mula(); });
-    document.addEventListener('visibilitychange', () => lukisArtikelUtama._mula());
+  kawal.onclick = e => { const b = e.target.closest('button'); if (!b) return; gerak(Number(b.dataset.arah)); };
+
+  if (!L._siap) {
+    L._siap = true;
+    const jeda = () => { st.jeda++; clearTimeout(st.tSambung); henti(); };
+    const lepas = ms => { st.jeda = Math.max(0, st.jeda - 1); if (!st.jeda) sambungNanti(ms); };
+    trek.addEventListener('mouseenter', jeda);
+    trek.addEventListener('mouseleave', () => lepas(400));
+    trek.addEventListener('focusin', jeda);
+    trek.addEventListener('focusout', () => lepas(800));
+    trek.addEventListener('touchstart', jeda, { passive: true });
+    trek.addEventListener('touchend', () => lepas(3000), { passive: true });
+    trek.addEventListener('touchcancel', () => lepas(3000), { passive: true });
+    trek.addEventListener('scroll', () => { if (!L._st.auto) L._bal(); }, { passive: true });
+    trek.addEventListener('wheel', () => { if (L._st.gelung) { henti(); sambungNanti(2500); } }, { passive: true });
+    let tR;
+    window.addEventListener('resize', () => { clearTimeout(tR); tR = setTimeout(() => L._bina(), 200); });
+    document.addEventListener('visibilitychange', () => document.hidden ? henti() : L._mula());
+    if (window.matchMedia) { const mq = matchMedia('(prefers-reduced-motion: reduce)'); (mq.addEventListener ? mq.addEventListener('change', () => L._bina()) : null); }
   }
-  lukisArtikelUtama._mula = mula; lukisArtikelUtama._semak = semak;
-  mula();
+  L._mula = mula; L._bina = bina; L._bal = balut;
+  st.jeda = 0;
+  bina();
+  // Gambar lazy boleh ubah ukuran kad selepas dimuat: ukur semula sekali
+  trek.querySelectorAll('img').forEach(im => { if (!im.complete) im.addEventListener('load', () => { clearTimeout(L._tImg); L._tImg = setTimeout(() => { if (st.gelung) { const k = trek.querySelectorAll('.kad-bacaan'); st.setW = k[senarai.length].offsetLeft - k[0].offsetLeft; } }, 150); }, { once: true }); });
 }
 
 /* ---------------- Menu utama (hamburger di telefon) ---------------- */
