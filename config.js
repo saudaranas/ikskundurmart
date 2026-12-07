@@ -5,7 +5,7 @@
 window.IKS = {
   // URL Web App Google Apps Script (Deploy → New deployment → Web app → URL berakhir /exec)
   // Biarkan kosong '' untuk mod contoh (produk contoh dipaparkan, pesanan tidak dihantar).
-  GAS_URL: '',
+  GAS_URL: 'https://script.google.com/macros/s/AKfycbzzK3h87FAhiZYDmEeqKM1oESi9IzCGV2H4BZEIT9exLPw4HNcUFQAg29liSWQHNqEx/exec',
 
   NAMA: 'IKS Kundur',
   SLOGAN: 'Kuih tradisional air tangan kampung',
