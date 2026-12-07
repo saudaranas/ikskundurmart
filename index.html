@@ -20,9 +20,22 @@
       <span class="tanda" aria-hidden="true">K</span>
       <span><b data-nama>IKS Kundur</b><small>Kuih tradisional · Pedas, Rembau</small></span>
     </a>
-    <button class="btn kecil btn-troli" id="btnTroli" type="button" aria-label="Buka troli">
-      Troli <span class="bil" id="bilTroli" hidden>0</span>
-    </button>
+    <nav class="menu-utama" id="menuUtama" aria-label="Menu utama">
+      <ul>
+        <li><a href="#produk">Produk</a></li>
+        <li id="navArtikel" hidden><a href="#artikel">Artikel</a></li>
+        <li><a href="#info">Pos &amp; waktu</a></li>
+        <li><a href="#lokasi">Lokasi</a></li>
+      </ul>
+    </nav>
+    <div class="kepala-kanan">
+      <button class="btn kecil btn-troli" id="btnTroli" type="button" aria-label="Buka troli">
+        Troli <span class="bil" id="bilTroli" hidden>0</span>
+      </button>
+      <button class="btn-menu" id="btnMenu" type="button" aria-label="Buka menu" aria-expanded="false" aria-controls="menuUtama">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
   </div>
 </header>
 <div class="songket" aria-hidden="true"></div>
@@ -31,7 +44,7 @@
   <h1 class="sr"><span data-nama>IKS Kundur</span>, kuih tradisional dari Kg Kundur Hulu, Pedas, Rembau</h1>
   <section class="slider" id="slider" aria-label="Paparan utama"></section>
 
-  <section class="jalur-info" aria-label="Maklumat kedai">
+  <section class="jalur-info" id="info" aria-label="Maklumat kedai">
     <div class="wrap">
       <div><b>Alamat</b><span data-alamat></span></div>
       <div><b>Waktu kedai</b><span data-waktu></span></div>
@@ -64,7 +77,7 @@
     </div>
   </section>
 
-  <section class="lawati">
+  <section class="lawati" id="lokasi">
     <div class="wrap">
       <div>
         <h2>Singgah ke kedai</h2>

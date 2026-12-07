@@ -28,6 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('tahun').textContent = new Date().getFullYear();
   document.getElementById('btnTroli').onclick = bukaTroli;
   document.getElementById('barBtn').onclick = bukaTroli;
+  pasangMenu();
   try { S.troli = JSON.parse(ambil('iks_troli', true) || '{}') || {}; } catch (e) { S.troli = {}; }
   try { S.pelanggan = JSON.parse(ambil('iks_pelanggan', true) || '{}') || {}; } catch (e) { S.pelanggan = {}; }
   pasangSlider(slaidSimpanan() || SLIDER_LALAI);
@@ -82,7 +83,9 @@ function lukisArtikelUtama(senarai) {
   const sek = document.getElementById('artikel');
   if (!sek) return;
   // Backend lama tiada "artikel", atau belum ada artikel diterbitkan → sorok
-  if (!Array.isArray(senarai) || !senarai.length) { sek.hidden = true; return; }
+  const nav = document.getElementById('navArtikel');
+  if (!Array.isArray(senarai) || !senarai.length) { sek.hidden = true; if (nav) nav.hidden = true; return; }
+  if (nav) nav.hidden = false;
   const trek = document.getElementById('artTrek');
   const kawal = document.getElementById('artKawal');
   trek.innerHTML = senarai.map(kadBacaan).join('');
@@ -112,6 +115,26 @@ function lukisArtikelUtama(senarai) {
   }
   lukisArtikelUtama._mula = mula; lukisArtikelUtama._semak = semak;
   mula();
+}
+
+/* ---------------- Menu utama (hamburger di telefon) ---------------- */
+function pasangMenu() {
+  const btn = document.getElementById('btnMenu'), menu = document.getElementById('menuUtama');
+  if (!btn || !menu) return;
+  const set = buka => {
+    menu.classList.toggle('buka', buka);
+    btn.setAttribute('aria-expanded', String(buka));
+    btn.setAttribute('aria-label', buka ? 'Tutup menu' : 'Buka menu');
+  };
+  btn.onclick = () => set(btn.getAttribute('aria-expanded') !== 'true');
+  menu.addEventListener('click', e => { if (e.target.closest('a')) set(false); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && btn.getAttribute('aria-expanded') === 'true') { set(false); btn.focus(); }
+  });
+  document.addEventListener('click', e => {
+    if (btn.getAttribute('aria-expanded') === 'true' && !menu.contains(e.target) && !btn.contains(e.target)) set(false);
+  });
+  window.addEventListener('resize', () => { if (window.innerWidth > 760) set(false); });
 }
 
 /* ---------------- Slider ---------------- */
