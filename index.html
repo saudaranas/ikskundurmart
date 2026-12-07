@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>IKS Kundur – Kuih Tradisional Kampung | Pedas, Rembau</title>
+<title>IKS Kundur – Kuih Tradisional | Kg Kundur Hulu, Pedas, Rembau</title>
 <meta name="description" content="Dodol, baulu, wajik, sirat, kuih denderam, kuih goyang, kuih bakar, crispy pegaga dan kerepek dari IKS Kundur, Kg Kundur Hulu, Pedas, Rembau. Pesan online, pos ke seluruh Malaysia.">
 <meta name="theme-color" content="#5b3420">
-<meta property="og:title" content="IKS Kundur – Kuih Tradisional Kampung">
-<meta property="og:description" content="Kuih tradisional air tangan kampung dari Pedas, Rembau. Pesan online, pos ke seluruh Malaysia.">
+<meta property="og:title" content="IKS Kundur – Kuih Tradisional, Pedas, Rembau">
+<meta property="og:description" content="Dodol, wajik, baulu dan kuih tradisional dari Kg Kundur Hulu, Pedas, Rembau. Pesan online, pos ke seluruh Malaysia.">
 <meta property="og:type" content="website">
 <link rel="icon" href="img/ikon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -28,19 +28,14 @@
 <div class="songket" aria-hidden="true"></div>
 
 <main>
-  <section class="hero">
+  <h1 class="sr"><span data-nama>IKS Kundur</span>, kuih tradisional dari Kg Kundur Hulu, Pedas, Rembau</h1>
+  <section class="slider" id="slider" aria-label="Paparan utama"></section>
+
+  <section class="jalur-info" aria-label="Maklumat kedai">
     <div class="wrap">
-      <div>
-        <span class="label">Air tangan kampung</span>
-        <h1>Kuih tradisional, rasa macam rumah nenek.</h1>
-        <p class="lede">Dodol, baulu, wajik, sirat, kuih denderam, kuih goyang, kuih bakar, crispy pegaga dan kerepek, dibuat di Kg Kundur Hulu. Pesan online, kami pos ke seluruh Malaysia.</p>
-        <a class="btn emas" href="#produk">Lihat produk</a>
-      </div>
-      <div class="info">
-        <div><span class="ik" aria-hidden="true">📍</span><span data-alamat></span></div>
-        <div><span class="ik" aria-hidden="true">🕙</span><span data-waktu></span></div>
-        <div><span class="ik" aria-hidden="true">🚚</span><span id="infoPos">Pos ke Semenanjung &amp; Sabah/Sarawak. Kos pos dikira ikut berat.</span></div>
-      </div>
+      <div><b>Alamat</b><span data-alamat></span></div>
+      <div><b>Waktu kedai</b><span data-waktu></span></div>
+      <div><b>Pos</b><span id="infoPos">Semenanjung, Sabah dan Sarawak. Kos pos dikira ikut berat.</span></div>
     </div>
   </section>
 
@@ -79,6 +74,7 @@
 <dialog id="dlg"><div id="dlgIsi"></div></dialog>
 
 <script src="config.js"></script>
+<script src="slider.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

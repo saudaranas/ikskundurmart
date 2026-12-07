@@ -1,16 +1,16 @@
 /* ============ IKS Kundur Mart – app.js (kedai) ============ */
 
 const PRODUK_CONTOH = [
-  { id: 'c1', nama: 'Dodol Pandan', kategori: 'Dodol & Wajik', harga: 15, berat_g: 500, stok: '', keterangan: 'Dodol dikacau lama dalam kawah, lemak manis dengan aroma pandan.' },
-  { id: 'c2', nama: 'Wajik Pulut', kategori: 'Dodol & Wajik', harga: 13, berat_g: 400, stok: '', keterangan: 'Pulut dimasak dengan gula melaka dan santan pekat.' },
-  { id: 'c3', nama: 'Kuih Baulu Gebu', kategori: 'Kuih', harga: 12, berat_g: 300, stok: '', keterangan: 'Baulu dibakar dalam acuan tembaga, rangup luar lembut dalam.' },
-  { id: 'c4', nama: 'Kuih Sirat', kategori: 'Kuih', harga: 10, berat_g: 250, stok: '', keterangan: 'Kuih sirat manis bergula, sesuai dengan teh panas.' },
-  { id: 'c5', nama: 'Kuih Denderam', kategori: 'Kuih', harga: 12, berat_g: 300, stok: '', keterangan: 'Denderam gula melaka, manis lekat di hati.' },
-  { id: 'c6', nama: 'Kuih Goyang', kategori: 'Kuih', harga: 9, berat_g: 200, stok: '', keterangan: 'Kuih goyang rangup nipis, digoreng satu persatu.' },
-  { id: 'c7', nama: 'Kuih Bakar', kategori: 'Kuih', harga: 14, berat_g: 450, stok: '', keterangan: 'Kuih bakar lembut berlemak, wangi telur dan santan.' },
-  { id: 'c8', nama: 'Crispy Pegaga', kategori: 'Kerepek & Crispy', harga: 10, berat_g: 150, stok: '', keterangan: 'Daun pegaga bersalut tepung, rangup dan sedikit pedas.' },
-  { id: 'c9', nama: 'Crispy Peria', kategori: 'Kerepek & Crispy', harga: 10, berat_g: 150, stok: '', keterangan: 'Peria hiris nipis, rangup tanpa rasa pahit yang kuat.' },
-  { id: 'c10', nama: 'Kerepek Ubi Pedas', kategori: 'Kerepek & Crispy', harga: 8, berat_g: 250, stok: '', keterangan: 'Kerepek ubi kayu bersalut cili, pedas manis.' }
+  { id: 'c1', nama: 'Dodol', kategori: 'Dodol & Wajik', harga: 15, berat_g: 500, stok: '', keterangan: '' },
+  { id: 'c2', nama: 'Wajik', kategori: 'Dodol & Wajik', harga: 13, berat_g: 400, stok: '', keterangan: '' },
+  { id: 'c3', nama: 'Kuih Baulu', kategori: 'Kuih', harga: 12, berat_g: 300, stok: '', keterangan: '' },
+  { id: 'c4', nama: 'Kuih Sirat', kategori: 'Kuih', harga: 10, berat_g: 250, stok: '', keterangan: '' },
+  { id: 'c5', nama: 'Kuih Denderam', kategori: 'Kuih', harga: 12, berat_g: 300, stok: '', keterangan: '' },
+  { id: 'c6', nama: 'Kuih Goyang', kategori: 'Kuih', harga: 9, berat_g: 200, stok: '', keterangan: '' },
+  { id: 'c7', nama: 'Kuih Bakar', kategori: 'Kuih', harga: 14, berat_g: 450, stok: '', keterangan: '' },
+  { id: 'c8', nama: 'Crispy Pegaga', kategori: 'Kerepek & Crispy', harga: 10, berat_g: 150, stok: '', keterangan: '' },
+  { id: 'c9', nama: 'Crispy Peria', kategori: 'Kerepek & Crispy', harga: 10, berat_g: 150, stok: '', keterangan: '' },
+  { id: 'c10', nama: 'Kerepek', kategori: 'Kerepek & Crispy', harga: 8, berat_g: 250, stok: '', keterangan: '' }
 ].map(p => Object.assign(p, { aktif: true, gambar: '' }));
 
 const TETAPAN_CONTOH = { nama_kedai: IKS.NAMA, whatsapp: '', qr_url: '', sm_pertama: 8, sm_tambahan: 3, ss_pertama: 15, ss_tambahan: 6, pos_percuma: 0 };
@@ -30,6 +30,11 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('barBtn').onclick = bukaTroli;
   try { S.troli = JSON.parse(ambil('iks_troli', true) || '{}') || {}; } catch (e) { S.troli = {}; }
   try { S.pelanggan = JSON.parse(ambil('iks_pelanggan', true) || '{}') || {}; } catch (e) { S.pelanggan = {}; }
+  pasangSlider(slaidSimpanan() || SLIDER_LALAI);
+  document.getElementById('slider').addEventListener('click', e => {
+    const a = e.target.closest('a[href^="#p="]');
+    if (a) { e.preventDefault(); bukaProduk(decodeURIComponent(a.getAttribute('href').slice(3))); }
+  });
   muat();
 });
 
@@ -40,19 +45,36 @@ async function muat() {
       const j = await api('produk');
       S.tetapan = Object.assign({}, TETAPAN_CONTOH, j.tetapan || {});
       if (j.produk && j.produk.length) { S.produk = j.produk; S.contoh = false; }
+      // Backend lama tiada "slider" → kekal slaid lalai
+      if (Array.isArray(j.slider)) {
+        const baru = j.slider.length ? j.slider : null;
+        simpan('iks_slider', baru ? JSON.stringify(baru) : null, true);
+        const sasaran = baru || SLIDER_LALAI;
+        if (JSON.stringify(sasaran) !== JSON.stringify(S.slider)) pasangSlider(sasaran);
+      }
     } catch (e) { ralat = e.message; }
   }
   if (S.contoh) S.produk = PRODUK_CONTOH;
   if (S.tetapan.nama_kedai) document.querySelectorAll('[data-nama]').forEach(el => { el.textContent = S.tetapan.nama_kedai; });
   const notis = document.getElementById('notis');
   notis.innerHTML = ralat ? ralatHtml('Produk tidak dapat dimuatkan: ' + ralat)
-    : S.contoh ? '<div class="notis">Produk di bawah ialah <b>contoh</b> sahaja. Senarai sebenar akan dipaparkan tidak lama lagi.</div>' : '';
+    : S.contoh ? '<div class="notis">Senarai dan harga di bawah ialah <b>contoh</b>. Senarai sebenar sedang dikemas kini.</div>' : '';
   const percuma = Number(S.tetapan.pos_percuma) || 0;
-  if (percuma > 0) document.getElementById('infoPos').textContent = 'Pos PERCUMA untuk belian ' + rm(percuma) + ' ke atas. Pos ke seluruh Malaysia.';
+  if (percuma > 0) document.getElementById('infoPos').textContent = 'Pos percuma untuk belian ' + rm(percuma) + ' ke atas. Kos pos lain dikira ikut berat.';
   // buang item troli yang sudah tiada
   Object.keys(S.troli).forEach(id => { if (!cari(id)) delete S.troli[id]; });
   simpanTroli();
   lukisKategori(); lukisGrid();
+  if (/^#p=/.test(location.hash)) bukaProduk(decodeURIComponent(location.hash.slice(3)));
+}
+
+/* ---------------- Slider ---------------- */
+function slaidSimpanan() {
+  try { const a = JSON.parse(ambil('iks_slider', true) || 'null'); return Array.isArray(a) && a.length ? a : null; } catch (e) { return null; }
+}
+function pasangSlider(senarai) {
+  S.slider = senarai;
+  Slider.pasang(document.getElementById('slider'), senarai);
 }
 
 function cari(id) { return S.produk.filter(p => String(p.id) === String(id))[0]; }
@@ -252,7 +274,7 @@ function bukaBayar() {
           : '<div class="mesej ralat">QR bayaran belum ditetapkan oleh kedai. Sila hubungi kedai sebelum membayar.</div>') +
     '</div>' +
     '<label class="muat" id="kotakBukti"><input type="file" accept="image/*" id="failBukti">' +
-      (S.bukti ? '<img src="' + S.bukti + '" alt="Bukti bayaran"><span class="kecil">Ketik untuk tukar gambar</span>' : '<span>📎 Muat naik bukti bayaran</span><span class="kecil">Tangkapan skrin resit bank / e-wallet</span>') +
+      (S.bukti ? '<img src="' + S.bukti + '" alt="Bukti bayaran"><span class="kecil">Ketik untuk tukar gambar</span>' : '<span>Muat naik bukti bayaran</span><span class="kecil">Tangkapan skrin resit bank / e-wallet</span>') +
     '</label>' +
     '<div id="ralatBayar"></div>' +
     '<div class="deret antara" style="margin-top:1rem"><button class="btn kedua" type="button" id="balikBorang">Kembali</button>' +
@@ -303,7 +325,7 @@ function berjaya(j) {
   const wa = S.tetapan.whatsapp;
   buka(
     '<div class="berjaya">' +
-      '<div class="tanda-ok" aria-hidden="true">✓</div>' +
+      '<div class="tanda-ok" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>' +
       '<h2>Terima kasih, pesanan diterima!</h2>' +
       '<p>No. pesanan anda</p><p class="no-pesanan">' + esc(j.no) + '</p>' +
       '<p>Jumlah <b>' + rm(j.jumlah) + '</b>. Status: <span class="pil semak">Menunggu Semakan</span></p>' +

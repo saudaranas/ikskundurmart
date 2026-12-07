@@ -1,7 +1,7 @@
 /* ============ IKS Kundur Mart – admin.js ============ */
 
-const A = { pin: '', tab: 'pesanan', tapis: 'Menunggu Semakan', pesanan: [], produk: [], tetapan: {} };
-const TAB_ADMIN = [['pesanan', 'Pesanan'], ['produk', 'Produk'], ['pos', 'Kos pos'], ['kedai', 'Kedai'], ['laporan', 'Laporan']];
+const A = { pin: '', tab: 'pesanan', tapis: 'Menunggu Semakan', pesanan: [], produk: [], tetapan: {}, slider: [] };
+const TAB_ADMIN = [['pesanan', 'Pesanan'], ['produk', 'Produk'], ['slider', 'Slider'], ['pos', 'Kos pos'], ['kedai', 'Kedai'], ['laporan', 'Laporan']];
 const KELAS_STATUS = { 'Menunggu Semakan': 'semak', 'Dibayar': 'bayar', 'Dihantar': 'hantar', 'Batal': 'batal' };
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -29,7 +29,7 @@ function pilihTab(t) {
   document.querySelectorAll('.tab [data-t]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.t === t)));
   const isi = document.getElementById('isi');
   isi.innerHTML = '<p class="kosong"><span class="pusing"></span> Memuatkan…</p>';
-  ({ pesanan: tabPesanan, produk: tabProduk, pos: tabPos, kedai: tabKedai, laporan: () => lukisLaporan(isi, 'aLaporan', A.pin) })[t]();
+  ({ pesanan: tabPesanan, produk: tabProduk, slider: tabSlider, pos: tabPos, kedai: tabKedai, laporan: () => lukisLaporan(isi, 'aLaporan', A.pin) })[t]();
 }
 
 async function panggil(aksi, data) { return api(aksi, Object.assign({ pin: A.pin }, data || {})); }
@@ -247,4 +247,123 @@ async function simpanTetapan(e, f, idRalat) {
     document.getElementById(idRalat).innerHTML = '<div class="mesej ok">Disimpan.</div>'; toast('Tetapan disimpan');
   } catch (x) { document.getElementById(idRalat).innerHTML = ralatHtml(x.message); }
   b.disabled = false;
+}
+
+/* =========================== SLIDER =========================== */
+const SLIDER_MAKS = 8;
+const WARNA_SLAID = [['gula', 'Coklat gula melaka'], ['pandan', 'Hijau pandan'], ['santan', 'Krim santan']];
+
+function ralatBackendLama(m) {
+  return /tidak dikenali/i.test(m) ? 'Backend belum dikemas kini untuk ciri ini. Tampal Code.gs terbaru dalam Apps Script, kemudian Deploy → Manage deployments → Edit → New version.' : m;
+}
+
+async function tabSlider() {
+  if (!A.produk.length) { try { A.produk = (await panggil('aProduk')).produk; } catch (e) {} }
+  try { A.slider = (await panggil('aSlider')).slider || []; }
+  catch (e) { isi().innerHTML = ralatHtml(ralatBackendLama(e.message)); return; }
+  lukisSlider();
+}
+
+function lukisSlider() {
+  const n = A.slider.length;
+  isi().innerHTML =
+    '<div class="deret antara" style="margin-bottom:.5rem"><h2 style="margin:0">Slider (' + n + '/' + SLIDER_MAKS + ')</h2>' +
+    '<button class="btn" type="button" id="tambahSlaid"' + (n >= SLIDER_MAKS ? ' disabled' : '') + '>+ Tambah slaid</button></div>' +
+    '<p class="kecil">Slaid dipapar di bahagian atas kedai, bertukar setiap 5 saat. Gambar terbaik: mendatar (landskap), sekurang-kurangnya 1200 px lebar. ' +
+      (n ? '' : 'Belum ada slaid, jadi kedai memaparkan 3 slaid lalai.') + '</p>' +
+    (n ? A.slider.map((s, i) =>
+      '<div class="kotak baris-produk">' +
+        (s.gambar ? '<img class="mini" src="' + esc(s.gambar) + '" alt="">' : '<div class="mini slaid-mini w-' + esc(s.warna) + '"></div>') +
+        '<div><b>' + esc(s.tajuk || '(tiada tajuk)') + '</b> ' + (s.aktif ? '' : '<span class="pil mati">Tidak aktif</span>') +
+          '<div class="kecil">' + esc(s.subtajuk || '') + (s.butang ? ' · Butang: ' + esc(s.butang) + ' → ' + esc(s.pautan) : '') + '</div></div>' +
+        '<div class="deret" style="gap:.3rem">' +
+          '<button class="btn kedua kecil" type="button" data-naik="' + i + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="Naik">&uarr;</button>' +
+          '<button class="btn kedua kecil" type="button" data-turun="' + i + '"' + (i === n - 1 ? ' disabled' : '') + ' aria-label="Turun">&darr;</button>' +
+          '<button class="btn kedua kecil" type="button" data-ubah="' + i + '">Ubah</button></div>' +
+      '</div>').join('') : '') +
+    '<h3 style="margin-top:1.5rem">Pratonton</h3><section class="slider" id="pratontonSlider" style="border-radius:14px"></section>';
+  const aktif = A.slider.filter(s => s.aktif);
+  Slider.pasang(document.getElementById('pratontonSlider'), aktif.length ? aktif : SLIDER_LALAI);
+  document.getElementById('tambahSlaid').onclick = () => borangSlaid(-1);
+  isi().querySelectorAll('[data-ubah]').forEach(b => { b.onclick = () => borangSlaid(+b.dataset.ubah); });
+  isi().querySelectorAll('[data-naik],[data-turun]').forEach(b => {
+    b.onclick = () => {
+      const i = +(b.dataset.naik || b.dataset.turun), j = b.dataset.naik ? i - 1 : i + 1;
+      const a = A.slider.slice(); const t = a[i]; a[i] = a[j]; a[j] = t;
+      simpanSlider(a, 'Susunan disimpan');
+    };
+  });
+}
+
+async function simpanSlider(senarai, mesej, elRalat) {
+  try {
+    A.slider = (await panggil('aSliderSimpan', { slider: senarai })).slider || [];
+    tutup(); lukisSlider(); toast(mesej);
+    return true;
+  } catch (x) {
+    const m = ralatBackendLama(x.message);
+    if (elRalat) elRalat.innerHTML = ralatHtml(m); else toast(m);
+    return false;
+  }
+}
+
+function borangSlaid(i) {
+  const s = i >= 0 ? A.slider[i] : { aktif: true, warna: 'gula', butang: 'Lihat produk', pautan: '#produk' };
+  buka(
+    '<div class="dlg-kepala"><h2>' + (i >= 0 ? 'Ubah slaid' : 'Slaid baharu') + '</h2><button class="x" type="button" onclick="tutup()">×</button></div>' +
+    '<form class="borang" id="fSlaid">' +
+      '<div><b>Gambar latar</b><p class="kecil" style="margin:.2rem 0 .5rem">Guna gambar kedai atau kuih sendiri. Tanpa gambar, warna di bawah digunakan.</p>' +
+        '<div class="deret"><span id="pratontonSlaid"></span>' +
+        '<label class="btn kedua kecil">Muat naik gambar<input type="file" accept="image/*" id="failSlaid" hidden></label>' +
+        '<button class="btn kedua kecil" type="button" id="buangGambar">Buang gambar</button></div>' +
+        '<label style="margin-top:.5rem">atau URL gambar<input name="gambar" type="url" placeholder="https://" value="' + esc(s.gambar) + '"></label></div>' +
+      '<label>Warna (jika tiada gambar)<select name="warna">' + WARNA_SLAID.map(w => '<option value="' + w[0] + '"' + (s.warna === w[0] ? ' selected' : '') + '>' + w[1] + '</option>').join('') + '</select></label>' +
+      '<label>Tajuk<input name="tajuk" maxlength="80" value="' + esc(s.tajuk) + '" placeholder="cth: Dodol baru masak minggu ini"></label>' +
+      '<label>Ayat kecil (pilihan)<textarea name="subtajuk" maxlength="160" rows="2">' + esc(s.subtajuk) + '</textarea></label>' +
+      '<div class="dua"><label>Teks butang (pilihan)<input name="butang" maxlength="30" value="' + esc(s.butang) + '"></label>' +
+        '<label>Pautan butang<input name="pautan" list="senaraiPautan" value="' + esc(s.pautan) + '" placeholder="#produk"><datalist id="senaraiPautan"><option value="#produk">' +
+          A.produk.map(p => '<option value="#p=' + esc(p.id) + '">' + esc(p.nama) + '</option>').join('') + '</datalist></label></div>' +
+      '<p class="kecil" style="margin:-.4rem 0 0">#produk = senarai produk. #p=ID = buka satu produk. Atau pautan penuh https://</p>' +
+      '<label class="cek"><input type="checkbox" name="aktif"' + (s.aktif !== false ? ' checked' : '') + '> Aktif (dipapar di kedai)</label>' +
+      '<div id="ralatSlaid"></div>' +
+      '<div class="deret antara">' + (i >= 0 ? '<button class="btn bahaya" type="button" id="padamSlaid">Padam</button>' : '<span></span>') +
+        '<button class="btn" type="submit">Simpan</button></div>' +
+    '</form>', 'lebar');
+  const f = document.getElementById('fSlaid');
+  const r = document.getElementById('ralatSlaid');
+  const pratonton = () => {
+    const g = f.gambar.value.trim();
+    document.getElementById('pratontonSlaid').innerHTML = g ? '<img class="pratonton" src="' + esc(g) + '" alt="">' : '<div class="pratonton slaid-mini w-' + esc(f.warna.value) + '"></div>';
+  };
+  pratonton();
+  f.gambar.oninput = pratonton; f.warna.onchange = pratonton;
+  document.getElementById('buangGambar').onclick = () => { f.gambar.value = ''; pratonton(); };
+  document.getElementById('failSlaid').onchange = async e => {
+    const fail = e.target.files[0]; if (!fail) return;
+    r.innerHTML = '<div class="mesej ok"><span class="pusing"></span> Memuat naik gambar…</div>';
+    try {
+      const data = await kecilkanGambar(fail, 1800, 0.84);
+      const j = await panggil('aGambar', { data: data, nama: 'slider' });
+      f.gambar.value = j.url; pratonton(); r.innerHTML = '<div class="mesej ok">Gambar dimuat naik. Tekan Simpan.</div>';
+    } catch (x) { r.innerHTML = ralatHtml(x.message); }
+  };
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(f));
+    Object.keys(d).forEach(k => { d[k] = String(d[k]).trim(); });
+    d.aktif = f.aktif.checked; d.id = s.id || '';
+    if (!d.tajuk && !d.gambar) { r.innerHTML = ralatHtml('Isi tajuk atau muat naik gambar.'); return; }
+    if (d.gambar && !Slider.gambarSah(d.gambar)) { r.innerHTML = ralatHtml('URL gambar mesti bermula https://'); return; }
+    if (d.butang && !d.pautan) d.pautan = '#produk';
+    if (d.pautan && !Slider.pautanSah(d.pautan)) { r.innerHTML = ralatHtml('Pautan mesti bermula # (cth #produk) atau https://'); return; }
+    const a = A.slider.slice();
+    if (i >= 0) a[i] = d; else a.push(d);
+    const b = f.querySelector('[type=submit]'); b.disabled = true;
+    if (!(await simpanSlider(a, 'Slaid disimpan', r))) b.disabled = false;
+  };
+  const pd = document.getElementById('padamSlaid');
+  if (pd) pd.onclick = () => {
+    if (!confirm('Padam slaid ini? (Untuk sorok sementara, nyahtanda "Aktif" sahaja.)')) return;
+    simpanSlider(A.slider.filter((x, j) => j !== i), 'Slaid dipadam', r);
+  };
 }

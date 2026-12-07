@@ -73,6 +73,7 @@ function keluar(o) {
 const AKSI = {
   /* Awam (kedai) */
   produk: aksiProduk,
+  slider: () => ({ slider: sliderAktif() }),
   pesan: aksiPesan,
   /* Admin (perlu pin ADMIN_PIN) */
   aLogin: d => { semakPin(d, ['ADMIN_PIN']); return {}; },
@@ -82,6 +83,8 @@ const AKSI = {
   aGambar: d => { semakPin(d, ['ADMIN_PIN']); return { url: simpanGambarAwam(d.data, d.nama) }; },
   aTetapan: d => { semakPin(d, ['ADMIN_PIN']); return { tetapan: bacaTetapan() }; },
   aTetapanSimpan: aksiTetapanSimpan,
+  aSlider: d => { semakPin(d, ['ADMIN_PIN']); return { slider: bacaSlider() }; },
+  aSliderSimpan: aksiSliderSimpan,
   aPesanan: aksiPesanan,
   aBukti: aksiBukti,
   aStatus: aksiStatus,
@@ -256,7 +259,79 @@ function senaraiProduk(aktifSahaja) {
 }
 
 function aksiProduk() {
-  return { produk: senaraiProduk(true), tetapan: tetapanAwam(bacaTetapan()) };
+  return { produk: senaraiProduk(true), tetapan: tetapanAwam(bacaTetapan()), slider: sliderAktif() };
+}
+
+/* ------------------------------------------------------------------ */
+/* Slider (hero kedai) – disimpan sebagai JSON dalam tab Tetapan,       */
+/* kunci "slider". Kosong = kedai guna slaid lalai.                     */
+/* ------------------------------------------------------------------ */
+const SLIDER_MAKS = 8;
+const SLIDER_WARNA = ['gula', 'pandan', 'santan'];
+
+function teksBersih(v, maks) {
+  return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maks);
+}
+
+/** Pautan dibenarkan: kosong, #bahagian (cth #produk, #p=ID) atau https://… */
+function pautanBersih(v) {
+  const s = String(v == null ? '' : v).trim();
+  if (!s) return '';
+  if (/^#[\w\-=.]{0,80}$/.test(s)) return s;
+  if (/^https:\/\/[^\s"'<>\\]{1,490}$/.test(s)) return s;
+  return null;
+}
+
+function bersihSlaid(x, i) {
+  x = x || {};
+  const gambar = String(x.gambar || '').trim();
+  if (gambar && !/^https:\/\/[^\s"'<>\\()]{1,490}$/.test(gambar)) throw new Error('Slaid ' + (i + 1) + ': URL gambar mesti bermula https://');
+  const pautan = pautanBersih(x.pautan);
+  if (pautan === null) throw new Error('Slaid ' + (i + 1) + ': pautan butang mesti bermula # (cth #produk) atau https://');
+  const o = {
+    id: teksBersih(x.id, 20).replace(/[^\w\-]/g, '') || ('s' + Date.now().toString(36) + i),
+    gambar: gambar,
+    tajuk: teksBersih(x.tajuk, 80),
+    subtajuk: teksBersih(x.subtajuk, 160),
+    butang: teksBersih(x.butang, 30),
+    pautan: pautan,
+    warna: SLIDER_WARNA.indexOf(x.warna) >= 0 ? x.warna : 'gula',
+    aktif: x.aktif !== false && aktifkah(x.aktif)
+  };
+  if (!o.tajuk && !o.gambar) throw new Error('Slaid ' + (i + 1) + ': isi tajuk atau gambar.');
+  if (o.butang && !o.pautan) o.pautan = '#produk';
+  return o;
+}
+
+function bacaSlider() {
+  const s = bacaTetapan().slider;
+  if (!s) return [];
+  try {
+    const a = JSON.parse(s);
+    if (!Array.isArray(a)) return [];
+    const out = [];
+    a.slice(0, SLIDER_MAKS).forEach((x, i) => { try { out.push(bersihSlaid(x, i)); } catch (e) {} });
+    return out;
+  } catch (e) { return []; }
+}
+
+function sliderAktif() { return bacaSlider().filter(x => x.aktif); }
+
+function aksiSliderSimpan(d) {
+  semakPin(d, ['ADMIN_PIN']);
+  const masuk = d.slider;
+  if (!Array.isArray(masuk)) throw new Error('Data slider tidak sah.');
+  if (masuk.length > SLIDER_MAKS) throw new Error('Maksimum ' + SLIDER_MAKS + ' slaid.');
+  const bersih = masuk.map(bersihSlaid);
+  const json = JSON.stringify(bersih);
+  if (json.length > 40000) throw new Error('Data slider terlalu panjang.');
+  const lock = kunci();
+  try {
+    const r = baca('Tetapan').filter(x => x.kunci === 'slider')[0];
+    if (r) kemaskini('Tetapan', r._baris, { nilai: json });
+    else tambah('Tetapan', { kunci: 'slider', nilai: json });
+  } finally { lock.releaseLock(); }
+  return { slider: bacaSlider() };
 }
 
 function aksiProdukSimpan(d) {

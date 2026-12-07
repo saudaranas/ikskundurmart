@@ -1,0 +1,132 @@
+/* ============ IKS Kundur Mart – slider.js (hero slider kedai) ============
+ * Tiada library. Slaid diurus dalam /admin/ → Slider (disimpan dalam Google Sheet).
+ * Jika backend belum ada slaid, SLIDER_LALAI dipaparkan.
+ */
+
+const SLIDER_LALAI = [
+  { id: 'l1', warna: 'gula', tajuk: 'Kuih tradisional dari Kg Kundur Hulu', subtajuk: 'Dodol, wajik, baulu dan kuih kampung. Pedas, Rembau, Negeri Sembilan.', butang: 'Lihat produk', pautan: '#produk' },
+  { id: 'l2', warna: 'pandan', tajuk: 'Dodol, wajik, baulu. Buat sendiri.', subtajuk: 'Pilih kuih, masuk troli, bayar dengan DuitNow QR.', butang: 'Pesan sekarang', pautan: '#produk' },
+  { id: 'l3', warna: 'santan', tajuk: 'Pos ke seluruh Malaysia', subtajuk: 'Semenanjung, Sabah dan Sarawak. Kos pos dikira ikut berat.', butang: 'Lihat produk', pautan: '#produk' }
+];
+
+const Slider = (() => {
+  const SELANG = 5000;
+  const kurangGerak = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pautanSah = p => /^#[\w\-=.]{0,80}$/.test(p || '') || /^https:\/\/[^\s"'<>\\]+$/.test(p || '');
+  const gambarSah = g => /^https:\/\/[^\s"'<>\\()]+$/.test(g || '');
+  const anak = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  function htmlSlaid(s, i, n) {
+    const gambar = gambarSah(s.gambar) ? s.gambar : '';
+    const warna = ['gula', 'pandan', 'santan'].indexOf(s.warna) >= 0 ? s.warna : 'gula';
+    let btn = '';
+    if (s.butang && pautanSah(s.pautan)) {
+      const luar = /^https:/.test(s.pautan) && s.pautan.indexOf(location.origin) !== 0;
+      btn = '<a class="btn emas" href="' + esc(s.pautan) + '"' + (luar ? ' target="_blank" rel="noopener"' : '') + '>' + esc(s.butang) + '</a>';
+    }
+    return '<div class="slaid' + (gambar ? ' ada-gambar' : ' w-' + warna) + '" role="group" aria-roledescription="slaid" aria-label="' + (i + 1) + ' daripada ' + n + '">' +
+      (gambar ? '<img class="slaid-gambar" alt="" decoding="async" data-src="' + esc(gambar) + '"' + (i === 0 ? ' fetchpriority="high"' : '') + '>' : '') +
+      '<div class="slaid-isi wrap">' +
+        (s.tajuk ? '<h2>' + esc(s.tajuk) + '</h2>' : '') +
+        (s.subtajuk ? '<p>' + esc(s.subtajuk) + '</p>' : '') + btn +
+      '</div></div>';
+  }
+
+  /** Pasang slider dalam el. Pulangkan objek { henti() }. */
+  function pasang(el, senarai, pilihan) {
+    pilihan = pilihan || {};
+    if (el._slider) el._slider.henti();
+    const slaid = (senarai || []).filter(s => s && (s.tajuk || gambarSah(s.gambar)));
+    if (!slaid.length) { el.innerHTML = ''; el.hidden = true; return null; }
+    el.hidden = false;
+    const n = slaid.length;
+    const statik = !!pilihan.statik;
+    el.innerHTML =
+      '<div class="slider-trek">' + slaid.map((s, i) => htmlSlaid(s, i, n)).join('') + '</div>' +
+      (n > 1 ?
+        '<button class="slider-anak kiri" type="button" aria-label="Slaid sebelum">' + anak + '</button>' +
+        '<button class="slider-anak kanan" type="button" aria-label="Slaid seterusnya">' + anak + '</button>' +
+        '<div class="slider-titik">' + slaid.map((s, i) => '<button type="button" data-i="' + i + '" aria-label="Slaid ' + (i + 1) + '"></button>').join('') + '</div>'
+        : '');
+    el.setAttribute('aria-roledescription', 'karusel');
+    const trek = el.querySelector('.slider-trek');
+    const kepingan = [...trek.children];
+    const titik = [...el.querySelectorAll('.slider-titik button')];
+    let kini = 0, pemasa = null, jeda = 0, mati = false;
+
+    const muatGambar = i => {
+      const img = kepingan[(i + n) % n].querySelector('img[data-src]');
+      if (img) { img.src = img.dataset.src; img.removeAttribute('data-src'); }
+    };
+    const pergi = (i, segera) => {
+      kini = (i + n) % n;
+      muatGambar(kini); if (n > 1) muatGambar(kini + 1);
+      trek.style.transition = segera || kurangGerak() ? 'none' : '';
+      trek.style.transform = 'translateX(' + (-100 * kini) + '%)';
+      kepingan.forEach((k, j) => {
+        const aktif = j === kini;
+        k.setAttribute('aria-hidden', String(!aktif));
+        k.querySelectorAll('a,button').forEach(a => { a.tabIndex = aktif ? 0 : -1; });
+      });
+      el.classList.toggle('terang', kepingan[kini].classList.contains('w-santan'));
+      titik.forEach((t, j) => t.setAttribute('aria-current', j === kini ? 'true' : 'false'));
+    };
+    const berhenti = () => { clearInterval(pemasa); pemasa = null; };
+    const mula = () => {
+      berhenti();
+      if (mati || statik || n < 2 || jeda || kurangGerak() || document.hidden) return;
+      pemasa = setInterval(() => pergi(kini + 1), SELANG);
+    };
+    const tahan = () => { jeda++; berhenti(); };
+    const lepas = () => { jeda = Math.max(0, jeda - 1); mula(); };
+
+    pergi(0, true);
+    if (n > 1) {
+      el.querySelector('.kiri').onclick = () => { pergi(kini - 1); mula(); };
+      el.querySelector('.kanan').onclick = () => { pergi(kini + 1); mula(); };
+      el.querySelector('.slider-titik').onclick = e => { const b = e.target.closest('[data-i]'); if (b) { pergi(+b.dataset.i); mula(); } };
+      el.onmouseenter = tahan; el.onmouseleave = lepas;
+      el.onfocusin = tahan; el.onfocusout = e => { if (!el.contains(e.relatedTarget)) lepas(); };
+      el.onkeydown = e => {
+        if (e.key === 'ArrowLeft') { pergi(kini - 1); } else if (e.key === 'ArrowRight') { pergi(kini + 1); }
+      };
+
+      // Leret (swipe) – jeda semasa sentuh, sambung 4 saat selepas dilepaskan
+      let x0 = null, y0 = 0, dx = 0, mendatar = null, lebar = 1, sambung = null;
+      trek.addEventListener('touchstart', e => {
+        if (e.touches.length !== 1) return;
+        clearTimeout(sambung); berhenti();
+        x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; mendatar = null; lebar = el.offsetWidth || 1;
+      }, { passive: true });
+      trek.addEventListener('touchmove', e => {
+        if (x0 === null) return;
+        const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
+        if (mendatar === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) mendatar = Math.abs(mx) > Math.abs(my);
+        if (!mendatar) return;
+        dx = mx;
+        trek.style.transition = 'none';
+        trek.style.transform = 'translateX(calc(' + (-100 * kini) + '% + ' + dx + 'px))';
+      }, { passive: true });
+      const habisSentuh = () => {
+        if (x0 === null) return;
+        x0 = null;
+        if (mendatar && Math.abs(dx) > Math.min(60, lebar * 0.15)) pergi(kini + (dx < 0 ? 1 : -1)); else pergi(kini);
+        sambung = setTimeout(mula, 4000);
+      };
+      trek.addEventListener('touchend', habisSentuh);
+      trek.addEventListener('touchcancel', habisSentuh);
+    }
+    const nampak = () => (document.hidden ? berhenti() : mula());
+    document.addEventListener('visibilitychange', nampak);
+    mula();
+
+    const api = {
+      henti() { mati = true; berhenti(); document.removeEventListener('visibilitychange', nampak); },
+      pergi: i => pergi(i)
+    };
+    el._slider = api;
+    return api;
+  }
+
+  return { pasang: pasang, pautanSah: pautanSah, gambarSah: gambarSah };
+})();
