@@ -688,29 +688,11 @@ function aksiJual(d) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Laporan: harian, mingguan (Isnin-Ahad) atau bulanan.                 */
-/* Pesanan online yang dibayar + jualan kaunter.                        */
+/* Laporan harian: pesanan online yang dibayar + jualan kaunter         */
 /* ------------------------------------------------------------------ */
-function julatLaporan(tarikh, tempoh) {
+function laporanLama(tarikh) {
   const hari = /^\d{4}-\d{2}-\d{2}$/.test(String(tarikh || '')) ? String(tarikh) : hariIni();
-  const [y, m, d] = hari.split('-').map(Number);
-  const f = t => Utilities.formatDate(t, 'UTC', 'yyyy-MM-dd');
-  if (tempoh === 'minggu') {
-    const t = new Date(Date.UTC(y, m - 1, d));
-    const isnin = new Date(t.getTime() - ((t.getUTCDay() + 6) % 7) * 864e5);
-    return { tempoh: 'minggu', dari: f(isnin), hingga: f(new Date(isnin.getTime() + 6 * 864e5)) };
-  }
-  if (tempoh === 'bulan') {
-    return { tempoh: 'bulan', dari: f(new Date(Date.UTC(y, m - 1, 1))), hingga: f(new Date(Date.UTC(y, m, 0))) };
-  }
-  return { tempoh: 'hari', dari: hari, hingga: hari };
-}
-
-function laporan(tarikh, tempoh) {
-  const J = julatLaporan(tarikh, tempoh);
-  const dalam = v => { const s = String(v || '').slice(0, 10); return s >= J.dari && s <= J.hingga; };
-  const ikutItem = {}, ikutHari = {};
-  const hariK = (s) => { const k = String(s).slice(0, 10); if (!ikutHari[k]) ikutHari[k] = { tarikh: k, online: 0, kaunter: 0, bil: 0 }; return ikutHari[k]; };
+  const ikutItem = {};
   const tambahItem = (item, saluran) => item.forEach(i => {
     const k = i.nama;
     if (!ikutItem[k]) ikutItem[k] = { nama: k, online: 0, kaunter: 0, jumlah: 0 };
@@ -718,20 +700,19 @@ function laporan(tarikh, tempoh) {
     ikutItem[k].jumlah += nombor(i.qty) * nombor(i.harga);
   });
 
-  const online = baca('Pesanan').filter(r => (r.status === STATUS.BAYAR || r.status === STATUS.HANTAR) && dalam(r.tarikh_bayar));
+  const online = baca('Pesanan').filter(r =>
+    (r.status === STATUS.BAYAR || r.status === STATUS.HANTAR) && String(r.tarikh_bayar).slice(0, 10) === hari);
   const on = { bil: online.length, barang: 0, pos: 0, jumlah: 0 };
   online.forEach(r => {
     on.barang += nombor(r.subtotal); on.pos += nombor(r.kos_pos); on.jumlah += nombor(r.jumlah);
-    const h = hariK(r.tarikh_bayar); h.online += nombor(r.jumlah); h.bil++;
     tambahItem(bacaItem(r.item), 'online');
   });
 
-  const jualan = baca('Jualan').filter(r => r.no && dalam(r.tarikh));
+  const jualan = baca('Jualan').filter(r => String(r.tarikh).slice(0, 10) === hari);
   const ka = { bil: jualan.length, tunai: 0, qr: 0, jumlah: 0 };
   jualan.forEach(r => {
     const j = nombor(r.jumlah);
     ka.jumlah += j; if (r.bayaran === 'QR') ka.qr += j; else ka.tunai += j;
-    const h = hariK(r.tarikh); h.kaunter += j; h.bil++;
     tambahItem(bacaItem(r.item), 'kaunter');
   });
 
@@ -739,15 +720,11 @@ function laporan(tarikh, tempoh) {
   const item = Object.keys(ikutItem).map(k => ikutItem[k]);
   item.forEach(i => { i.jumlah = bundar(i.jumlah); });
   item.sort((a, b) => b.jumlah - a.jumlah);
-  const harian = Object.keys(ikutHari).sort().map(k => {
-    const h = ikutHari[k]; h.online = bundar(h.online); h.kaunter = bundar(h.kaunter); h.jumlah = bundar(h.online + h.kaunter); return h;
-  });
   return {
-    tarikh: J.dari, tempoh: J.tempoh, dari: J.dari, hingga: J.hingga,
-    online: on, kaunter: ka, item: item, harian: harian,
+    tarikh: hari, online: on, kaunter: ka, item: item,
     jumlah_besar: bundar(on.jumlah + ka.jumlah),
-    senarai_online: online.map(r => ({ no: r.no, tarikh: String(r.tarikh_bayar).slice(0, 10), nama: r.nama, jumlah: nombor(r.jumlah), status: r.status })),
-    senarai_kaunter: jualan.map(r => ({ no: r.no, tarikh: String(r.tarikh).slice(0, 10), masa: String(r.tarikh).slice(11, 16), jumlah: nombor(r.jumlah), bayaran: r.bayaran }))
+    senarai_online: online.map(r => ({ no: r.no, nama: r.nama, jumlah: nombor(r.jumlah), status: r.status })),
+    senarai_kaunter: jualan.map(r => ({ no: r.no, masa: String(r.tarikh).slice(11, 16), jumlah: nombor(r.jumlah), bayaran: r.bayaran }))
   };
 }
 

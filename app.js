@@ -56,7 +56,9 @@ async function muat() {
       lukisArtikelUtama(j.artikel);
     } catch (e) { ralat = e.message; }
   }
-  if (S.contoh) S.produk = PRODUK_CONTOH;
+  // Produk contoh hanya untuk mod pembangunan (GAS_URL kosong). Kedai sebenar tidak paparkan harga rekaan.
+  if (S.contoh && !adaApi()) S.produk = PRODUK_CONTOH;
+  else if (S.contoh) S.contoh = false;
   if (S.tetapan.nama_kedai) document.querySelectorAll('[data-nama]').forEach(el => { el.textContent = S.tetapan.nama_kedai; });
   const notis = document.getElementById('notis');
   notis.innerHTML = ralat ? ralatHtml('Produk tidak dapat dimuatkan: ' + ralat)
@@ -234,7 +236,15 @@ function lukisKategori() {
 function lukisGrid() {
   const senarai = S.produk.filter(p => S.kategori === 'Semua' || p.kategori === S.kategori);
   const g = document.getElementById('grid');
-  if (!senarai.length) { g.innerHTML = '<p class="kosong">Tiada produk buat masa ini.</p>'; return; }
+  if (!senarai.length) {
+    const wa = String(S.tetapan.whatsapp || '').replace(/\D/g, '');
+    g.innerHTML = '<div class="produk-kosong"><h3>Senarai produk sedang disusun</h3>' +
+      '<p>Harga dan gambar setiap produk akan dimasukkan tidak lama lagi. Sementara itu, singgah ke kedai Selasa hingga Ahad, 10 pagi hingga 5 petang' +
+      (wa ? ', atau WhatsApp kami untuk tempahan.' : '.') + '</p>' +
+      '<div class="deret">' + (wa ? '<a class="btn" href="https://wa.me/' + wa + '" target="_blank" rel="noopener">WhatsApp kedai</a>' : '') +
+      '<a class="btn kedua" href="#lokasi">Lokasi kedai</a></div></div>';
+    return;
+  }
   g.innerHTML = senarai.map(p =>
     '<button type="button" class="kad' + (habis(p) ? ' habis' : '') + '" data-id="' + esc(p.id) + '">' +
       gambarProduk(p, 'foto') +

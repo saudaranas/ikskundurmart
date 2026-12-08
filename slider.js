@@ -5,10 +5,13 @@
  * Jika backend belum ada slaid, SLIDER_LALAI (slaid teks) dipaparkan.
  */
 
+// Poster lalai = gambar sebenar kedai (sama seperti dalam Tetapan). Dipakai sebelum data dari Sheet sampai.
 const SLIDER_LALAI = [
-  { id: 'l1', warna: 'gula', tajuk: 'Kuih tradisional dari Kg Kundur Hulu', subtajuk: 'Dodol, wajik, baulu dan kuih kampung. Pedas, Rembau, Negeri Sembilan.', butang: 'Lihat produk', pautan: '#produk' },
-  { id: 'l2', warna: 'pandan', tajuk: 'Dodol, wajik, baulu. Buat sendiri.', subtajuk: 'Pilih kuih, masuk troli, bayar dengan DuitNow QR.', butang: 'Pesan sekarang', pautan: '#produk' },
-  { id: 'l3', warna: 'santan', tajuk: 'Pos ke seluruh Malaysia', subtajuk: 'Semenanjung, Sabah dan Sarawak. Kos pos dikira ikut berat.', butang: 'Lihat produk', pautan: '#produk' }
+  { id: 'skedai', warna: 'gula', gambar: 'https://ikskundurmart.com/img/slaid/kedai-komputer.jpg', gambar_mobile: 'https://ikskundurmart.com/img/slaid/kedai-telefon.jpg', tajuk: 'Kedai kami di Kampung Kundur Hulu', subtajuk: '', butang: '', pautan: '/#lokasi' },
+  { id: 'skacaudodol', warna: 'gula', gambar: 'https://ikskundurmart.com/img/slaid/kacau-dodol-komputer.jpg', gambar_mobile: 'https://ikskundurmart.com/img/slaid/kacau-dodol-telefon.jpg', tajuk: 'Dodol Paneh, dikacau di kedai', subtajuk: '', butang: '', pautan: '/#produk' },
+  { id: 'sgeraidodol', warna: 'gula', gambar: 'https://ikskundurmart.com/img/slaid/gerai-dodol-komputer.jpg', gambar_mobile: 'https://ikskundurmart.com/img/slaid/gerai-dodol-telefon.jpg', tajuk: 'Dodol, wajik dan sirat', subtajuk: '', butang: '', pautan: '/#produk' },
+  { id: 'srakkuih', warna: 'gula', gambar: 'https://ikskundurmart.com/img/slaid/rak-kuih-komputer.jpg', gambar_mobile: 'https://ikskundurmart.com/img/slaid/rak-kuih-telefon.jpg', tajuk: 'Kuih, kerepek dan buah tangan kampung', subtajuk: '', butang: '', pautan: '/#produk' },
+  { id: 'skeluarga', warna: 'gula', gambar: 'https://ikskundurmart.com/img/slaid/keluarga-komputer.jpg', gambar_mobile: 'https://ikskundurmart.com/img/slaid/keluarga-telefon.jpg', tajuk: 'Singgah bersama keluarga', subtajuk: '', butang: '', pautan: '/#lokasi' }
 ];
 
 const Slider = (() => {

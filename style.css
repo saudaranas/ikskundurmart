@@ -458,3 +458,8 @@ td.n, th.n { text-align: right; white-space: nowrap; }
 .penulis textarea { min-height: 22rem; font: .95rem/1.55 ui-monospace, 'SFMono-Regular', Menlo, monospace; }
 .pratonton-artikel { background: var(--putih); border: 1px solid var(--garis); border-radius: 12px; padding: .5rem 1rem; max-height: 32rem; overflow: auto; }
 dialog.sangat-lebar { width: min(64rem, calc(100% - 1.25rem)); }
+
+/* Produk belum dimasukkan */
+.produk-kosong { grid-column: 1 / -1; background: var(--kertas); border: 1px solid var(--garis); border-radius: 16px; padding: 1.4rem 1.3rem; max-width: 40rem; }
+.produk-kosong h3 { margin: 0 0 .4rem; font: 700 1.2rem var(--t); color: var(--gula); }
+.produk-kosong p { margin: 0 0 1rem; color: var(--gula-2); line-height: 1.55; }
