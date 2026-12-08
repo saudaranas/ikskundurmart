@@ -5,8 +5,11 @@ const P = { pin: '', produk: [], namaKedai: IKS.NAMA, troli: {}, bayaran: 'Tunai
 document.addEventListener('DOMContentLoaded', () => {
   skrinPin(document.getElementById('app'), 'Kaunter IKS Kundur', 'iks_pos_pin', 'kLogin', (pin, j) => {
     P.pin = pin; P.produk = j.produk || []; P.namaKedai = (j.tetapan && j.tetapan.nama_kedai) || IKS.NAMA;
-    const k = document.getElementById('keluar'), l = document.getElementById('btnLaporan');
-    k.hidden = false; l.hidden = false;
+    const k = document.getElementById('keluar'), l = document.getElementById('btnLaporan'), pr = document.getElementById('btnPrinter');
+    k.hidden = false; l.hidden = false; pr.hidden = false;
+    pr.onclick = dialogPrinter;
+    Pencetak.sambungSemula().then(labelPrinter);
+    labelPrinter();
     k.onclick = () => { simpan('iks_pos_pin', null); location.reload(); };
     l.onclick = () => { P.laporan = !P.laporan; l.textContent = P.laporan ? 'Jualan' : 'Laporan'; P.laporan ? lukisLaporan(document.getElementById('app'), 'kLaporan', P.pin) : lukis(); };
     lukis();
@@ -98,6 +101,7 @@ async function selesai() {
     j.item.forEach(i => { const p = cariP(i.id); if (p && p.stok !== '' && p.stok != null) p.stok = Math.max(0, Number(p.stok) - i.qty); });
     P.troli = {}; lukisGrid(); lukisTroli();
     tunjukResit(j);
+    if (Pencetak.tetapan().auto) cetakResit(j, true);
   } catch (e) {
     r.innerHTML = ralatHtml(e.message); b.disabled = false; b.textContent = 'Selesai · ' + rm(k.jumlah);
   } finally { P.menyimpan = false; }
@@ -120,13 +124,91 @@ function tunjukResit(j) {
     '<div class="dlg-kepala"><h2>Jualan disimpan</h2><button class="x" type="button" onclick="tutup()">×</button></div>' +
     (j.bayaran === 'Tunai' ? '<div class="mesej ok" style="font-size:1.2rem">Baki kepada pelanggan: <b>' + rm(j.baki) + '</b></div>' : '') +
     htmlResit(j) +
+    '<div id="ralatCetak"></div>' +
     '<div class="deret antara" style="margin-top:1rem"><button class="btn kedua" type="button" onclick="tutup()">Jualan baru</button>' +
     '<button class="btn" type="button" id="cetakResit">Cetak resit</button></div>'
   );
-  document.getElementById('cetakResit').onclick = () => {
-    tutup();
-    const c = document.getElementById('cetak');
-    c.innerHTML = htmlResit(j);
-    setTimeout(() => { window.print(); setTimeout(() => { c.innerHTML = ''; }, 500); }, 50);
+  document.getElementById('cetakResit').onclick = () => cetakResit(j, false);
+}
+
+function cetakPelayarResit(j) {
+  const c = document.getElementById('cetak');
+  document.body.classList.toggle('kertas-80', Pencetak.tetapan().lebar >= 80);
+  c.innerHTML = htmlResit(j);
+  setTimeout(() => { window.print(); setTimeout(() => { c.innerHTML = ''; }, 500); }, 50);
+}
+
+async function cetakResit(j, auto) {
+  const t = Pencetak.tetapan();
+  if (t.kaedah === 'cetak') { tutup(); return cetakPelayarResit(j); }
+  const b = document.getElementById('cetakResit'), r = document.getElementById('ralatCetak');
+  if (b) { b.disabled = true; b.innerHTML = '<span class="pusing"></span> Mencetak…'; }
+  try {
+    await Pencetak.cetak(Pencetak.baitResit(j, t.lebar, IKS.ALAMAT), () => cetakPelayarResit(j));
+    if (b) b.textContent = 'Cetak lagi';
+  } catch (e) {
+    if (r) r.innerHTML = ralatHtml(e.message);
+    if (b) b.textContent = 'Cetak resit';
+  } finally { if (b) b.disabled = false; labelPrinter(); }
+}
+
+function labelPrinter() {
+  const pr = document.getElementById('btnPrinter'); if (!pr) return;
+  const t = Pencetak.tetapan();
+  pr.textContent = t.kaedah === 'bluetooth' ? (Pencetak.bersambung() ? 'Printer: sambung' : 'Printer: belum sambung') : 'Printer';
+}
+
+function dialogPrinter() {
+  const t = Pencetak.tetapan();
+  const pilihan = [
+    ['bluetooth', 'Bluetooth (terus dari Chrome)', 'Untuk printer thermal Bluetooth. Guna Chrome di Android atau komputer.'],
+    ['rawbt', 'App RawBT (Android)', 'Jika printer tak muncul dalam senarai Bluetooth. Pasang app RawBT dari Play Store dan pasangkan printer di situ.'],
+    ['cetak', 'Dialog cetak biasa', 'Printer USB atau Wi-Fi di komputer.']
+  ];
+  buka(
+    '<div class="dlg-kepala"><h2>Printer resit</h2><button class="x" type="button" onclick="tutup()">×</button></div>' +
+    '<div class="borang">' +
+      '<fieldset class="pilih-kaedah"><legend>Cara cetak</legend>' + pilihan.map(p =>
+        '<label class="kaedah"><input type="radio" name="kaedah" value="' + p[0] + '"' + (t.kaedah === p[0] ? ' checked' : '') + '>' +
+        '<span><b>' + p[1] + '</b><small>' + p[2] + '</small></span></label>').join('') + '</fieldset>' +
+      '<fieldset class="pilih-kaedah"><legend>Lebar kertas</legend><div class="deret">' + [58, 80].map(w =>
+        '<label class="kaedah sebaris"><input type="radio" name="lebar" value="' + w + '"' + (Number(t.lebar) === w ? ' checked' : '') + '><span><b>' + w + ' mm</b></span></label>').join('') + '</div></fieldset>' +
+      '<label class="kaedah sebaris"><input type="checkbox" id="autoCetak"' + (t.auto ? ' checked' : '') + '><span><b>Cetak resit terus selepas setiap jualan</b></span></label>' +
+      '<div id="statusBt"></div><div id="ralatPrinter"></div>' +
+      '<div class="deret antara" style="margin-top:1rem">' +
+        '<button class="btn kedua" type="button" id="ujiPrinter">Cetak ujian</button>' +
+        '<button class="btn" type="button" id="sambungBt">Sambung printer</button>' +
+      '</div>' +
+    '</div>'
+  );
+  const dlg = document.getElementById('dlgIsi');
+  const kemas = () => {
+    const k = dlg.querySelector('[name=kaedah]:checked').value;
+    Pencetak.simpanTetapan({ kaedah: k, lebar: Number(dlg.querySelector('[name=lebar]:checked').value), auto: document.getElementById('autoCetak').checked });
+    document.getElementById('sambungBt').hidden = k !== 'bluetooth';
+    document.getElementById('statusBt').innerHTML = k === 'bluetooth'
+      ? (Pencetak.adaBluetooth()
+        ? '<p class="kecil">' + (Pencetak.bersambung() ? 'Bersambung: <b>' + esc(Pencetak.namaPeranti()) + '</b>' : 'Belum bersambung. Hidupkan printer, kemudian tekan Sambung printer.') + '</p>'
+        : '<div class="mesej ralat">Pelayar ini tak sokong Bluetooth. Buka halaman ini dalam Chrome, atau pilih App RawBT.</div>')
+      : '';
+    labelPrinter();
+  };
+  dlg.querySelectorAll('input').forEach(i => i.onchange = kemas);
+  kemas();
+  document.getElementById('sambungBt').onclick = async () => {
+    const r = document.getElementById('ralatPrinter'); r.innerHTML = '';
+    try { await Pencetak.sambung(); kemas(); }
+    catch (e) { if (e.name !== 'NotFoundError') r.innerHTML = ralatHtml(e.message); }
+  };
+  document.getElementById('ujiPrinter').onclick = async () => {
+    const r = document.getElementById('ralatPrinter'); r.innerHTML = '';
+    const uji = { no: 'UJIAN', tarikh: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'short', timeStyle: 'short' }).format(new Date()), nama_kedai: P.namaKedai,
+      item: [{ nama: 'Cetakan ujian', qty: 1, harga: 0 }], jumlah: 0, bayaran: 'Tunai', tunai: 0, baki: 0 };
+    try {
+      const t2 = Pencetak.tetapan();
+      if (t2.kaedah === 'cetak') { tutup(); return cetakPelayarResit(uji); }
+      await Pencetak.cetak(Pencetak.baitResit(uji, t2.lebar, IKS.ALAMAT), () => cetakPelayarResit(uji));
+    } catch (e) { r.innerHTML = ralatHtml(e.message); }
+    kemas();
   };
 }

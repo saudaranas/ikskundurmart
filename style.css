@@ -234,6 +234,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--emas); outline: 
 .panel-kepala .wrap { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 3.6rem; }
 .panel-kepala b { font: 700 1.1rem var(--t); color: var(--emas-pucat); }
 .panel-kepala .btn.kedua { color: var(--santan); border-color: rgba(255,255,255,.4); }
+@media (max-width: 560px) {
+  .panel-kepala .wrap { flex-wrap: wrap; padding-top: .5rem; padding-bottom: .5rem; gap: .4rem; }
+  .panel-kepala .deret { gap: .35rem; flex-wrap: nowrap; }
+  .panel-kepala .btn.kecil { padding: .35rem .65rem; font-size: .82rem; }
+}
 .tab { display: flex; gap: .35rem; overflow-x: auto; padding: .75rem 0; scrollbar-width: none; position: sticky; top: 0; background: var(--santan); z-index: 5; }
 .tab button { flex: none; border: 0; background: transparent; padding: .55rem .9rem; border-radius: 999px; font: 800 .95rem var(--f); color: var(--kelabu); cursor: pointer; }
 .tab button[aria-selected="true"] { background: var(--gula); color: var(--emas-pucat); }
@@ -275,6 +280,26 @@ td.n, th.n { text-align: right; white-space: nowrap; }
 .pilih-bayar button { border: 2px solid var(--garis); background: var(--putih); border-radius: 12px; padding: .7rem; font: 800 1rem var(--f); color: var(--gula); cursor: pointer; }
 .pilih-bayar button[aria-pressed="true"] { border-color: var(--pandan); background: var(--pandan-pucat); color: var(--pandan-gelap); }
 
+/* Laporan */
+.laporan-kepala { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; justify-content: space-between; margin-bottom: .9rem; }
+.laporan-kepala h2 { margin: 0; }
+.laporan-kepala input[type=date] { width: auto; }
+.tab-tempoh { display: inline-grid; grid-template-columns: repeat(3, auto); border: 1px solid var(--garis); border-radius: 12px; overflow: hidden; background: var(--putih); }
+.tab-tempoh button { border: 0; background: none; padding: .5rem .9rem; font: 700 .92rem var(--f); color: var(--gula-2); cursor: pointer; }
+.tab-tempoh button + button { border-left: 1px solid var(--garis); }
+.tab-tempoh button[aria-selected="true"] { background: var(--gula); color: var(--santan); }
+.julat-laporan { margin: 0 0 .6rem; font-weight: 700; color: var(--gula-2); }
+.jadual-skrol { overflow-x: auto; }
+
+/* Tetapan printer */
+.pilih-kaedah { border: 0; padding: 0; margin: 0 0 .9rem; }
+.pilih-kaedah legend { font-weight: 800; margin-bottom: .4rem; }
+.kaedah, .borang .kaedah { display: flex; gap: .6rem; align-items: flex-start; border: 1px solid var(--garis); border-radius: 12px; padding: .65rem .75rem; margin-bottom: .45rem; background: var(--putih); cursor: pointer; }
+.kaedah input[type=radio], .kaedah input[type=checkbox] { width: 1.15rem; height: 1.15rem; flex: 0 0 1.15rem; padding: 0; min-height: 0; margin: .2rem 0 0; box-shadow: none; accent-color: var(--pandan); }
+.kaedah small { display: block; color: var(--kelabu); font-weight: 600; margin-top: .1rem; }
+.kaedah.sebaris, .borang .kaedah.sebaris { display: inline-flex; margin-right: .4rem; align-items: center; }
+.kaedah.sebaris input[type=radio], .kaedah.sebaris input[type=checkbox] { margin-top: 0; }
+
 /* Resit (cetak) */
 .resit { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85rem; background: #fff; color: #000; padding: 1rem; max-width: 20rem; margin: 0 auto; border: 1px dashed #bbb; }
 .resit h3 { font-family: inherit; text-align: center; margin: 0; font-size: 1rem; color: #000; }
@@ -286,9 +311,10 @@ td.n, th.n { text-align: right; white-space: nowrap; }
   body * { visibility: hidden !important; }
   #cetak, #cetak * { visibility: visible !important; }
   #cetak { position: absolute; left: 0; top: 0; width: 100%; }
-  #cetak .resit { border: 0; max-width: 72mm; margin: 0; padding: 0; }
+  #cetak .resit { border: 0; width: 48mm; max-width: none; margin: 0; padding: 0; font-size: 9pt; }
+  body.kertas-80 #cetak .resit { width: 72mm; }
   dialog { box-shadow: none; }
-  @page { margin: 4mm; }
+  @page { margin: 2mm; }
 }
 @media screen { #cetak { display: none; } }
 
