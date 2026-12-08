@@ -72,11 +72,11 @@ async function muat() {
   if (/^#p=/.test(location.hash)) bukaProduk(decodeURIComponent(location.hash.slice(3)));
 }
 
-/* ---------------- Artikel (laman utama): carousel kad 1:1, bergerak perlahan berterusan ----------------
+/* ---------------- Artikel (laman utama): carousel slide kad 1:1 ----------------
+   - 3 kad kelihatan di tablet/komputer, 1 kad di telefon.
    - Kalau semua kad muat: kad di tengah, statik, tiada anak panah.
-   - Kalau melimpah: set kad digandakan dan trek bergerak perlahan (gelung tanpa sambungan),
-     berhenti bila hover/sentuh/fokus, sambung semula selepas itu. Anak panah tetap berfungsi.
-   - prefers-reduced-motion: tiada gerakan automatik, tiada gandaan. */
+   - Kalau lebih: gelung tanpa sambungan, anjak satu kad setiap 5 saat, berhenti bila hover/sentuh/fokus.
+   - Sentiasa bergerak walaupun peranti set kurangkan animasi (permintaan pemilik). */
 function kadBacaan(a, salinan) {
   const href = 'artikel/?a=' + encodeURIComponent(a.slug);
   const g = a.gambar || a.gambar_besar;
@@ -96,7 +96,6 @@ function lukisArtikelUtama(senarai) {
   const trek = document.getElementById('artTrek');
   const kawal = document.getElementById('artKawal');
   const L = lukisArtikelUtama;
-  const KELAJUAN = 32; // piksel sesaat
   const gerakOk = () => true; /* Sentiasa bergerak (permintaan pemilik), walaupun telefon set kurangkan animasi */
   const st = L._st = L._st || { pos: 0, setW: 0, gelung: false, jeda: 0, auto: false, raf: 0, t0: 0, tSambung: 0, tPanah: 0 };
 
@@ -104,7 +103,7 @@ function lukisArtikelUtama(senarai) {
 
   // Bina semula trek: satu set dahulu, ukur, gandakan kalau melimpah
   const bina = () => {
-    cancelAnimationFrame(st.raf); st.auto = false;
+    clearInterval(st.raf); st.auto = false;
     trek.classList.remove('trek-tengah', 'gelung');
     trek.innerHTML = senarai.map(a => kadBacaan(a, false)).join('');
     const limpah = trek.scrollWidth > trek.clientWidth + 8;
@@ -129,21 +128,21 @@ function lukisArtikelUtama(senarai) {
     if (x !== trek.scrollLeft) trek.scrollLeft = x;
   };
 
-  const tik = t => {
-    if (!st.auto) return;
-    const dt = st.t0 ? Math.min(t - st.t0, 64) : 16; st.t0 = t;
-    st.pos += KELAJUAN * dt / 1000;
-    if (st.pos >= st.setW) st.pos -= st.setW;
-    trek.scrollLeft = st.pos;
-    st.raf = requestAnimationFrame(tik);
+  // Format slide: setiap 5 saat anjak satu kad (3 kad kelihatan di tablet/komputer)
+  const SELANG = 5000;
+  const anjak = () => {
+    if (!st.gelung) return;
+    const l = langkah();
+    let x = Math.round(trek.scrollLeft / l) * l;
+    if (x + l >= st.setW * 2 - trek.clientWidth - 1) { x -= st.setW; trek.scrollLeft = x; }
+    trek.scrollTo({ left: x + l, behavior: 'smooth' });
   };
   function mula() {
-    cancelAnimationFrame(st.raf); st.auto = false;
+    clearInterval(st.raf); st.auto = false;
     if (!st.gelung || st.jeda > 0 || document.hidden || Date.now() < st.tPanah) return;
-    st.pos = trek.scrollLeft; if (st.pos >= st.setW) st.pos -= st.setW;
-    st.auto = true; st.t0 = 0; st.raf = requestAnimationFrame(tik);
+    st.auto = true; st.raf = setInterval(anjak, SELANG);
   }
-  const henti = () => { cancelAnimationFrame(st.raf); st.auto = false; };
+  const henti = () => { clearInterval(st.raf); st.auto = false; };
   const sambungNanti = (ms) => { clearTimeout(st.tSambung); st.tSambung = setTimeout(mula, ms); };
 
   const gerak = arah => {
@@ -174,7 +173,7 @@ function lukisArtikelUtama(senarai) {
     trek.addEventListener('touchstart', jeda, { passive: true });
     trek.addEventListener('touchend', () => lepas(3000), { passive: true });
     trek.addEventListener('touchcancel', () => lepas(3000), { passive: true });
-    trek.addEventListener('scroll', () => { if (!L._st.auto) L._bal(); }, { passive: true });
+    trek.addEventListener('scroll', () => { clearTimeout(L._tBal); L._tBal = setTimeout(() => L._bal(), 120); }, { passive: true });
     trek.addEventListener('wheel', () => { if (L._st.gelung) { henti(); sambungNanti(2500); } }, { passive: true });
     let tR;
     window.addEventListener('resize', () => { clearTimeout(tR); tR = setTimeout(() => L._bina(), 200); });

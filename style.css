@@ -402,11 +402,10 @@ td.n, th.n { text-align: right; white-space: nowrap; }
   cursor: pointer; display: grid; place-items: center; padding: 0; }
 .bulat:hover { border-color: var(--emas); background: var(--emas-pucat); }
 .bulat.kanan svg { transform: scaleX(-1); }
-.trek-artikel { display: grid; grid-auto-flow: column; grid-auto-columns: 78%; gap: 1rem; overflow-x: auto; scroll-snap-type: x mandatory;
+.trek-artikel { display: grid; grid-auto-flow: column; grid-auto-columns: 100%; gap: 1rem; overflow-x: auto; scroll-snap-type: x mandatory;
   padding-bottom: .5rem; scrollbar-width: none; }
 .trek-artikel::-webkit-scrollbar { display: none; }
 @media (min-width: 640px) { .trek-artikel { grid-auto-columns: calc((100% - 2rem) / 3); } }
-@media (min-width: 1020px) { .trek-artikel { grid-auto-columns: calc((100% - 3rem) / 4); } }
 .trek-artikel.trek-tengah { justify-content: center; }
 .trek-artikel.gelung { scroll-snap-type: none; }
 .trek-artikel.gelung .kad-bacaan { scroll-snap-align: none; }
