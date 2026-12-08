@@ -59,10 +59,13 @@ async function lukisLaporan(el, aksi, pin, tarikh, tempoh) {
   el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => lukisLaporan(el, aksi, pin, document.getElementById('tLaporan').value, b.dataset.t));
   const isi = document.getElementById('isiLaporan');
   let j;
-  try { j = await api(aksi, { pin: pin, tarikh: tarikh, tempoh: tempoh }); }
+  try {
+    j = await api(aksi, { pin: pin, tarikh: tarikh, tempoh: tempoh });
+    // Backend yang hanya ada laporan harian: kumpul hari demi hari di pelayar
+    if (!j.dari) j = tempoh === 'hari' ? Object.assign(j, { tempoh: 'hari', dari: j.tarikh, hingga: j.tarikh, harian: [] })
+      : await laporanKumpul(aksi, pin, tarikh, tempoh, isi);
+  }
   catch (e) { isi.innerHTML = ralatHtml(e.message); return; }
-  // Backend lama hanya ada laporan harian
-  if (!j.dari) { j.tempoh = 'hari'; j.dari = j.hingga = j.tarikh; j.harian = []; }
   const on = j.online, ka = j.kaunter;
   const jadual = (kepala, baris, kosong) => baris.length
     ? '<div class="jadual-skrol"><table><thead><tr>' + kepala.map(k => '<th' + (k[1] ? ' class="n"' : '') + '>' + k[0] + '</th>').join('') + '</tr></thead><tbody>' +
@@ -113,6 +116,53 @@ async function lukisLaporan(el, aksi, pin, tarikh, tempoh) {
       } catch (e) { alert(e.message); }
     };
   }
+}
+
+/* Julat minggu (Isnin–Ahad) atau bulan bagi tarikh yyyy-mm-dd */
+function julatTempoh(tarikh, tempoh) {
+  const [y, m, d] = tarikh.split('-').map(Number);
+  const f = t => t.toISOString().slice(0, 10);
+  if (tempoh === 'minggu') {
+    const t = new Date(Date.UTC(y, m - 1, d)), isnin = new Date(t.getTime() - ((t.getUTCDay() + 6) % 7) * 864e5);
+    return { dari: f(isnin), hingga: f(new Date(isnin.getTime() + 6 * 864e5)) };
+  }
+  return { dari: f(new Date(Date.UTC(y, m - 1, 1))), hingga: f(new Date(Date.UTC(y, m, 0))) };
+}
+
+/** Gabung laporan harian menjadi laporan mingguan/bulanan. */
+async function laporanKumpul(aksi, pin, tarikh, tempoh, isi) {
+  const J = julatTempoh(tarikh, tempoh), hariIni = hariIniMY();
+  const hari = [];
+  for (let t = new Date(J.dari + 'T00:00:00Z'); t.toISOString().slice(0, 10) <= J.hingga; t = new Date(t.getTime() + 864e5)) {
+    const k = t.toISOString().slice(0, 10); if (k <= hariIni) hari.push(k);
+  }
+  const hasil = [];
+  for (let i = 0; i < hari.length; i += 6) {
+    if (isi) isi.innerHTML = '<p class="kosong"><span class="pusing"></span> Mengumpul ' + Math.min(i + 6, hari.length) + ' / ' + hari.length + ' hari…</p>';
+    const r = await Promise.all(hari.slice(i, i + 6).map(k => api(aksi, { pin: pin, tarikh: k })));
+    hasil.push(...r);
+  }
+  const b = x => Math.round(x * 100) / 100;
+  const out = { tempoh: tempoh, tarikh: J.dari, dari: J.dari, hingga: J.hingga,
+    online: { bil: 0, barang: 0, pos: 0, jumlah: 0 }, kaunter: { bil: 0, tunai: 0, qr: 0, jumlah: 0 },
+    item: [], harian: [], jumlah_besar: 0, senarai_online: [], senarai_kaunter: [] };
+  const ikut = {};
+  hasil.forEach((h, i) => {
+    ['bil', 'barang', 'pos', 'jumlah'].forEach(k => { out.online[k] += Number(h.online[k]) || 0; });
+    ['bil', 'tunai', 'qr', 'jumlah'].forEach(k => { out.kaunter[k] += Number(h.kaunter[k]) || 0; });
+    (h.item || []).forEach(x => {
+      if (!ikut[x.nama]) ikut[x.nama] = { nama: x.nama, online: 0, kaunter: 0, jumlah: 0 };
+      ikut[x.nama].online += x.online; ikut[x.nama].kaunter += x.kaunter; ikut[x.nama].jumlah += x.jumlah;
+    });
+    (h.senarai_online || []).forEach(o => out.senarai_online.push(Object.assign({ tarikh: hari[i] }, o)));
+    (h.senarai_kaunter || []).forEach(o => out.senarai_kaunter.push(Object.assign({ tarikh: hari[i] }, o)));
+    const bil = h.online.bil + h.kaunter.bil;
+    if (bil) out.harian.push({ tarikh: hari[i], online: b(h.online.jumlah), kaunter: b(h.kaunter.jumlah), bil: bil, jumlah: b(h.jumlah_besar) });
+  });
+  [out.online, out.kaunter].forEach(o => Object.keys(o).forEach(k => { if (k !== 'bil') o[k] = b(o[k]); }));
+  out.item = Object.keys(ikut).map(k => Object.assign(ikut[k], { jumlah: b(ikut[k].jumlah) })).sort((a, c) => c.jumlah - a.jumlah);
+  out.jumlah_besar = b(out.online.jumlah + out.kaunter.jumlah);
+  return out;
 }
 
 /* ---------- PDF (jsPDF, dimuat bila perlu) ---------- */

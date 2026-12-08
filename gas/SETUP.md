@@ -103,3 +103,7 @@ Laporan harian (admin & kaunter) = pesanan online yang ditanda Dibayar/Dihantar 
 - **Gambar tidak keluar** – pastikan akaun Google dibenarkan berkongsi fail "Anyone with the link" (akaun Workspace syarikat kadang-kadang menyekat).
 - **Ubah Sheet secara manual** – boleh, tetapi jangan ubah nama tab atau tajuk lajur baris 1. Jika tab terpadam, tunggu 6 jam atau jalankan `pastikanTab` selepas padam cache (cara mudah: jalankan fungsi `uji` sekali lagi selepas buka semula editor).
 - **Ralat lepas ubah kod** – ingat buat *New version* pada deployment sedia ada.
+
+## Nota 8 Dis 2026
+- Web app aktif = Version 3 (kod 9446e96). Laporan mingguan/bulanan dikira di pelayar dengan menggabung laporan harian, jadi tak perlu ubah backend.
+- AMARAN: kod dalam editor Apps Script (HEAD) ialah salinan v4 yang rosak. Sebelum deploy versi baru, tampal semula gas/Code.gs dan gas/Laporan.gs penuh dari repo ini. Jangan "New version" terus dari editor.
