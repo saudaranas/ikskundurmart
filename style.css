@@ -238,6 +238,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--emas); outline: 
 .panel-kepala .wrap { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 3.6rem; }
 .panel-kepala b { font: 700 1.1rem var(--t); color: var(--emas-pucat); }
 .panel-kepala .btn.kedua { color: var(--santan); border-color: rgba(255,255,255,.4); }
+.panel-kepala .btn.kedua:hover, .panel-kepala .btn.kedua:focus-visible, .panel-kepala .btn.kedua:active { background: rgba(255,255,255,.14); color: #fff; border-color: rgba(255,255,255,.7); }
 @media (max-width: 560px) {
   .panel-kepala .wrap { flex-wrap: wrap; padding-top: .5rem; padding-bottom: .5rem; gap: .4rem; }
   .panel-kepala .deret { gap: .35rem; flex-wrap: nowrap; }
