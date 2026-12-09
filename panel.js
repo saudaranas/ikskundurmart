@@ -42,6 +42,37 @@ function julatTeks(j) {
   return j.dari === j.hingga ? tarikhPapar(j.dari) : tarikhPapar(j.dari) + ' – ' + tarikhPapar(j.hingga);
 }
 
+/* Data carta: ikut hari (minggu/bulan, termasuk hari kosong) atau ikut produk (harian) */
+function dataCarta(j) {
+  if (j.tempoh === 'hari') return { tajuk: 'Jualan ikut produk', bar: j.item.slice(0, 8).map(i => ({ label: i.nama, nilai: i.jumlah })) };
+  const peta = {}; (j.harian || []).forEach(h => { peta[h.tarikh] = h.jumlah; });
+  const bar = [];
+  for (let t = new Date(j.dari + 'T00:00:00Z'); t.toISOString().slice(0, 10) <= j.hingga; t = new Date(t.getTime() + 864e5)) {
+    const k = t.toISOString().slice(0, 10);
+    bar.push({ label: j.tempoh === 'minggu' ? ['Ahd', 'Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab'][t.getUTCDay()] + ' ' + t.getUTCDate() : String(t.getUTCDate()), nilai: peta[k] || 0 });
+  }
+  return { tajuk: 'Jualan ikut hari', bar: bar };
+}
+function produkTerlaris(j, n) {
+  return j.item.map(i => ({ nama: i.nama, unit: (Number(i.online) || 0) + (Number(i.kaunter) || 0), jumlah: i.jumlah }))
+    .filter(i => i.unit > 0).sort((a, b) => b.unit - a.unit || b.jumlah - a.jumlah).slice(0, n || 5);
+}
+function cartaSvg(c) {
+  if (!c.bar.length || !c.bar.some(b => b.nilai > 0)) return '<p class="kecil">Tiada jualan untuk carta.</p>';
+  const W = 640, H = 220, kiri = 8, bawah = 34, atas = 18, maks = Math.max(...c.bar.map(b => b.nilai));
+  const n = c.bar.length, lebar = (W - kiri * 2) / n, bw = Math.max(4, lebar * 0.62);
+  const label = i => n <= 12 || i % Math.ceil(n / 12) === 0;
+  return '<svg class="carta" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(c.tajuk) + '">' +
+    '<line x1="' + kiri + '" y1="' + (H - bawah) + '" x2="' + (W - kiri) + '" y2="' + (H - bawah) + '" class="paksi"/>' +
+    c.bar.map((b, i) => {
+      const h = maks ? (b.nilai / maks) * (H - bawah - atas) : 0, x = kiri + i * lebar + (lebar - bw) / 2, y = H - bawah - h;
+      const nama = String(b.label); const pendek = nama.length > 12 && n <= 12 ? nama.slice(0, 11) + '…' : nama;
+      return '<g><title>' + esc(nama) + ': ' + rm(b.nilai) + '</title><rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(h, b.nilai ? 1 : 0).toFixed(1) + '" rx="3"/>' +
+        (b.nilai && n <= 12 ? '<text class="nilai" x="' + (x + bw / 2).toFixed(1) + '" y="' + (y - 4).toFixed(1) + '">' + Math.round(b.nilai) + '</text>' : '') +
+        (label(i) ? '<text class="label" x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - bawah + 16) + '">' + esc(pendek) + '</text>' : '') + '</g>';
+    }).join('') + '</svg>';
+}
+
 async function lukisLaporan(el, aksi, pin, tarikh, tempoh) {
   tarikh = tarikh || hariIniMY(); tempoh = tempoh || 'hari';
   const bolehThermal = typeof Pencetak !== 'undefined';
@@ -79,6 +110,10 @@ async function lukisLaporan(el, aksi, pin, tarikh, tempoh) {
       '<div><small>Online dibayar (' + on.bil + ')</small><b>' + rm(on.jumlah) + '</b><small>barang ' + rm(on.barang) + ', pos ' + rm(on.pos) + '</small></div>' +
       '<div><small>Kaunter (' + ka.bil + ')</small><b>' + rm(ka.jumlah) + '</b><small>tunai ' + rm(ka.tunai) + ', QR ' + rm(ka.qr) + '</small></div>' +
     '</div>' +
+    (() => { const c = dataCarta(j); return '<div class="kotak"><h3>' + c.tajuk + '</h3>' + cartaSvg(c) + '</div>'; })() +
+    (() => { const t = produkTerlaris(j, 5); return '<div class="kotak"><h3>Produk terlaris</h3>' + (t.length ? '<ol class="terlaris">' +
+      t.map((i, n) => '<li><span class="no">' + (n + 1) + '</span><span class="nm">' + esc(i.nama) + '</span><span class="unit">' + i.unit + ' unit</span><b>' + rm(i.jumlah) + '</b></li>').join('') + '</ol>'
+      : '<p class="kecil">Tiada jualan.</p>') + '</div>'; })() +
     (berbilangHari ? '<div class="kotak"><h3>Ikut hari</h3>' + jadual([['Tarikh'], ['Transaksi', 1], ['Online', 1], ['Kaunter', 1], ['Jumlah', 1]],
       j.harian.map(h => [esc(tarikhPapar(h.tarikh)), h.bil, rm(h.online), rm(h.kaunter), '<b>' + rm(h.jumlah) + '</b>']), 'Tiada jualan.') + '</div>' : '') +
     '<div class="kotak"><h3>Ikut produk</h3>' + jadual([['Produk'], ['Online', 1], ['Kaunter', 1], ['Jualan', 1]],
@@ -179,7 +214,7 @@ async function pdfLaporan(j) {
   await muatSkrip('/lib/jspdf.plugin.autotable.min.js');
   const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
   const W = 210, M = 16;
-  const COKLAT = [91, 52, 32], EMAS = [200, 150, 46], KELABU = [122, 106, 92];
+  const COKLAT = [23, 64, 42], EMAS = [200, 150, 46], KELABU = [86, 100, 90];
   const wang = v => 'RM' + (Number(v) || 0).toFixed(2);
   const nama = { hari: 'Harian', minggu: 'Mingguan', bulan: 'Bulanan' }[j.tempoh] || 'Harian';
   const teks = s => String(s == null ? '' : s).replace(/[–—]/g, '-');
@@ -203,18 +238,34 @@ async function pdfLaporan(j) {
   const kw = (W - 2 * M - 8) / 3;
   kotak.forEach((k, i) => {
     const x = M + i * (kw + 4);
-    doc.setDrawColor(230, 214, 184); doc.setLineWidth(0.3); doc.roundedRect(x, 40, kw, 24, 2, 2);
+    doc.setDrawColor(211, 222, 208); doc.setLineWidth(0.3); doc.roundedRect(x, 40, kw, 24, 2, 2);
     doc.setFontSize(8); doc.setTextColor(...KELABU); doc.text(k[0], x + 4, 46);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(...COKLAT); doc.text(k[1], x + 4, 54);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...KELABU); doc.text(k[2], x + 4, 60);
   });
 
   let y = 72;
+  // Carta bar
+  const c = dataCarta(j);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...COKLAT); doc.text(c.tajuk, M, y);
+  if (c.bar.some(b => b.nilai > 0)) {
+    const cx = M, cy = y + 4, cw = W - 2 * M, ch = 50, maks = Math.max(...c.bar.map(b => b.nilai));
+    const n = c.bar.length, lb = cw / n, bw = Math.max(1.5, lb * 0.62);
+    doc.setDrawColor(200, 210, 200); doc.setLineWidth(0.3); doc.line(cx, cy + ch, cx + cw, cy + ch);
+    c.bar.forEach((b, i) => {
+      const h = maks ? (b.nilai / maks) * (ch - 6) : 0, x = cx + i * lb + (lb - bw) / 2;
+      if (h > 0) { doc.setFillColor(...COKLAT); doc.rect(x, cy + ch - h, bw, h, 'F'); }
+      doc.setFont('helvetica', 'normal'); doc.setTextColor(...KELABU);
+      if (n <= 12 || i % Math.ceil(n / 12) === 0) { doc.setFontSize(6.5); const t = teks(b.label); doc.text(t.length > 14 && n <= 12 ? t.slice(0, 13) + '.' : t, x + bw / 2, cy + ch + 4, { align: 'center' }); }
+      if (b.nilai && n <= 12) { doc.setFontSize(6.5); doc.text(String(Math.round(b.nilai)), x + bw / 2, cy + ch - h - 1.2, { align: 'center' }); }
+    });
+    y = cy + ch + 13;
+  } else { doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...KELABU); doc.text('Tiada jualan.', M, y + 6); y += 14; }
   const gaya = {
     theme: 'grid', margin: { left: M, right: M },
-    styles: { font: 'helvetica', fontSize: 9, cellPadding: 1.8, lineColor: [230, 214, 184], lineWidth: 0.2, textColor: [40, 30, 20] },
-    headStyles: { fillColor: [244, 231, 207], textColor: COKLAT, fontStyle: 'bold' },
-    alternateRowStyles: { fillColor: [255, 250, 241] }
+    styles: { font: 'helvetica', fontSize: 9, cellPadding: 1.8, lineColor: [211, 222, 208], lineWidth: 0.2, textColor: [20, 35, 25] },
+    headStyles: { fillColor: [231, 238, 227], textColor: COKLAT, fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [246, 249, 244] }
   };
   const seksyen = (tajuk, head, body, kanan, kaki) => {
     if (y > 260) { doc.addPage(); y = 20; }
@@ -224,11 +275,13 @@ async function pdfLaporan(j) {
     }
     const col = {}; kanan.forEach(i => { col[i] = { halign: 'right' }; });
     doc.autoTable(Object.assign({}, gaya, { startY: y + 3, head: [head], body: body, columnStyles: col, foot: kaki ? [kaki] : undefined,
-      footStyles: { fillColor: [244, 231, 207], textColor: COKLAT, fontStyle: 'bold' },
+      footStyles: { fillColor: [231, 238, 227], textColor: COKLAT, fontStyle: 'bold' },
       didParseCell: d => { if (kanan.indexOf(d.column.index) >= 0) d.cell.styles.halign = 'right'; } }));
     y = doc.lastAutoTable.finalY + 10;
   };
 
+  seksyen('Produk terlaris', ['#', 'Produk', 'Unit terjual', 'Jualan'],
+    produkTerlaris(j, 5).map((i, n) => [n + 1, teks(i.nama), i.unit, wang(i.jumlah)]), [0, 2, 3]);
   if (j.tempoh !== 'hari') {
     seksyen('Ikut hari', ['Tarikh', 'Transaksi', 'Online', 'Kaunter', 'Jumlah'],
       j.harian.map(h => [tarikhPapar(h.tarikh), h.bil, wang(h.online), wang(h.kaunter), wang(h.jumlah)]), [1, 2, 3, 4],
