@@ -122,7 +122,26 @@ async function bacaArtikel(slug) {
       (a.tarikh ? '<p class="meta"><time datetime="' + esc(a.tarikh) + '">' + esc(tarikhPapar(a.tarikh)) + '</time></p>' : '') +
       (besar ? '<img class="muka" src="' + esc(besar) + '" alt="">' : '') +
       '<div class="artikel-isi">' + ArtikelMD.html(a.isi) + '</div>' +
-      '<p style="margin-top:2rem"><a class="btn emas" href="../#produk">Lihat produk di kedai</a></p>' +
+      '<div class="hujung-artikel">' +
+        '<a class="btn wa" href="https://wa.me/?text=' + encodeURIComponent(a.tajuk + ' ' + location.origin + location.pathname + '?a=' + encodeURIComponent(slug)) + '" target="_blank" rel="noopener">Kongsi ke WhatsApp</a>' +
+        '<a class="btn emas" href="../#produk">Lihat produk di kedai</a>' +
+      '</div>' +
+      '<section class="berkaitan" id="berkaitan" hidden><h2>Artikel berkaitan</h2><div class="senarai-artikel"></div></section>' +
     '</article>');
   isiSisi(slug);
+  artikelBerkaitan(a);
+}
+
+/* Artikel berkaitan: 3 artikel lain, diutamakan yang berkongsi perkataan dalam tajuk */
+async function artikelBerkaitan(a) {
+  const henti = new Set('dan dari di ke untuk yang dengan cara apa ini itu iks kundur supaya lebih'.split(' '));
+  const kata = t => String(t || '').toLowerCase().split(/[^a-z0-9]+/).filter(k => k.length > 2 && !henti.has(k));
+  const asas = new Set(kata(a.tajuk + ' ' + (a.ringkasan || '')));
+  const lain = (await semuaArtikel()).filter(x => x.slug !== a.slug)
+    .map((x, i) => ({ x: x, skor: kata(x.tajuk + ' ' + (x.ringkasan || '')).filter(k => asas.has(k)).length, i: i }))
+    .sort((p, q) => q.skor - p.skor || p.i - q.i).slice(0, 3).map(o => o.x);
+  if (!lain.length) return;
+  const el = document.getElementById('berkaitan');
+  el.querySelector('.senarai-artikel').innerHTML = lain.map(kadArtikelSenarai).join('');
+  el.hidden = false;
 }

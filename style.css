@@ -493,3 +493,6 @@ dialog.sangat-lebar { width: min(64rem, calc(100% - 1.25rem)); }
   .susun-baca .baca { padding-left: 0; padding-right: 0; }
   .sisi { padding: 1.5rem 0 0; position: sticky; top: 5rem; }
 }
+.hujung-artikel { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 2rem; }
+.berkaitan { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--garis); }
+.berkaitan h2 { font-size: 1.3rem; margin-bottom: 1rem; }
