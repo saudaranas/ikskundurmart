@@ -249,7 +249,7 @@ function lukisGrid() {
       gambarProduk(p, 'foto') +
       (habis(p) ? '<span class="lencana habis">Habis</span>' : S.contoh ? '<span class="lencana">Contoh</span>' : '') +
       '<span class="isi"><h3>' + esc(p.nama) + '</h3><span class="berat">' + esc(berat(p.berat_g)) + '</span>' +
-      '<span class="harga">' + rm(hargaSatu(p)) + '</span>' + (adaPakej3(p) ? '<span class="pakej3">3 unit ' + rm(3 * p.harga) + '</span>' : '') + '</span>' +
+      '<span class="harga">' + rm(hargaSatu(p)) + '</span>' + (adaPakej3(p) ? '<span class="pakej3">' + unitPakej(p) + ' unit ' + rm(unitPakej(p) * p.harga) + '</span>' : '') + '</span>' +
     '</button>').join('');
   g.onclick = e => { const k = e.target.closest('[data-id]'); if (k) bukaProduk(k.dataset.id); };
 }
@@ -265,7 +265,7 @@ function bukaProduk(id) {
       gambarProduk(p, 'foto') +
       (S.contoh ? '<p><span class="pil">Contoh</span></p>' : '') +
       '<p class="harga">' + rm(hargaSatu(p)) + ' <span class="kecil">/ ' + esc(berat(p.berat_g)) + '</span></p>' +
-      (adaPakej3(p) ? '<p class="pakej3-nota">Beli 3 unit: ' + rm(3 * p.harga) + ' (jimat ' + rm(3 * (hargaSatu(p) - p.harga)) + ')</p>' : '') +
+      (adaPakej3(p) ? '<p class="pakej3-nota">Beli ' + unitPakej(p) + ' unit: ' + rm(unitPakej(p) * p.harga) + ' (jimat ' + rm(unitPakej(p) * (hargaSatu(p) - p.harga)) + ')</p>' : '') +
       (p.keterangan ? '<p>' + esc(p.keterangan) + '</p>' : '') +
       (p.stok !== '' && p.stok != null && !habis(p) && p.stok <= 10 ? '<p class="kecil">Tinggal ' + esc(p.stok) + ' sahaja.</p>' : '') +
       (habis(p) ? '<div class="mesej ralat">Maaf, produk ini sudah habis stok.</div>' :
@@ -332,7 +332,7 @@ function bukaTroli() {
     kepalaDlg('Troli anda') + langkah(1) +
     '<ul class="senarai">' + r.item.map(x =>
       '<li>' + gambarProduk(x.p, 'mini') +
-        '<div><div class="nm">' + esc(x.p.nama) + '</div><div class="kecil">' + rm(hargaSatu(x.p)) + ' · ' + esc(berat(x.p.berat_g)) + (adaPakej3(x.p) ? (x.qty >= 3 ? ' · harga 3 unit dikira' : ' · 3 unit ' + rm(3 * x.p.harga)) : '') + '</div>' +
+        '<div><div class="nm">' + esc(x.p.nama) + '</div><div class="kecil">' + rm(hargaSatu(x.p)) + ' · ' + esc(berat(x.p.berat_g)) + (adaPakej3(x.p) ? (x.qty >= unitPakej(x.p) ? ' · harga pakej dikira' : ' · ' + unitPakej(x.p) + ' unit ' + rm(unitPakej(x.p) * x.p.harga)) : '') + '</div>' +
         '<div class="qty kecil" style="margin-top:.35rem"><button type="button" data-k="-" data-id="' + esc(x.p.id) + '" aria-label="Kurang">−</button><span>' + x.qty +
         '</span><button type="button" data-k="+" data-id="' + esc(x.p.id) + '" aria-label="Tambah">+</button></div></div>' +
         '<b>' + rm(jumlahBaris(x.p, x.qty)) + '</b>' +
@@ -411,7 +411,7 @@ function bukaBayar() {
   buka(
     kepalaDlg('Semak & bayar') + langkah(3) +
     '<ul class="senarai">' + r.item.map(x => '<li>' + gambarProduk(x.p, 'mini') + '<div><div class="nm">' + esc(x.p.nama) + '</div><div class="kecil">' +
-      x.qty + ' unit' + (adaPakej3(x.p) && x.qty >= 3 ? ' (harga 3 unit)' : ' × ' + rm(hargaSatu(x.p))) + '</div></div><b>' + rm(jumlahBaris(x.p, x.qty)) + '</b></li>').join('') + '</ul>' +
+      x.qty + ' unit' + (adaPakej3(x.p) && x.qty >= unitPakej(x.p) ? ' (harga pakej)' : ' × ' + rm(hargaSatu(x.p))) + '</div></div><b>' + rm(jumlahBaris(x.p, x.qty)) + '</b></li>').join('') + '</ul>' +
     '<div class="ringkas"><div><span>Barang</span><span>' + rm(r.subtotal) + '</span></div>' +
       '<div><span>Pos (' + esc(berat(r.berat)) + ')</span><span>' + (r.pos ? rm(r.pos) : 'PERCUMA') + '</span></div>' +
       '<div class="jum"><span>Jumlah</span><span>' + rm(r.jumlah) + '</span></div></div>' +

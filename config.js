@@ -47,10 +47,11 @@ function esc(s) {
 }
 
 function rm(n) { return 'RM' + (Number(n) || 0).toFixed(2); }
-/* Harga online: 1 unit ikut harga_online (jika diisi); setiap 3 unit produk sama = 3 x harga kedai. Sama seperti jumlahOnline() dalam GAS. */
+/* Harga online: 1 unit ikut harga_online (jika diisi). unit_pakej kosong = tiada pakej; N = setiap N unit produk sama dikira N x harga kedai. Sama seperti jumlahOnline() dalam GAS. */
 function hargaSatu(p) { return p.harga_online === '' || p.harga_online == null ? Number(p.harga) || 0 : Number(p.harga_online) || 0; }
-function adaPakej3(p) { return hargaSatu(p) > (Number(p.harga) || 0); }
-function jumlahBaris(p, q) { return Math.round((Math.floor(q / 3) * 3 * (Number(p.harga) || 0) + (q % 3) * hargaSatu(p)) * 100) / 100; }
+function unitPakej(p) { const n = Math.floor(Number(p.unit_pakej)); return p.unit_pakej === '' || p.unit_pakej == null || !isFinite(n) || n < 2 ? 0 : n; }
+function adaPakej3(p) { return unitPakej(p) > 0 && hargaSatu(p) > (Number(p.harga) || 0); }
+function jumlahBaris(p, q) { const n = unitPakej(p), h = Number(p.harga) || 0; return Math.round((n ? Math.floor(q / n) * n * h + (q % n) * hargaSatu(p) : q * hargaSatu(p)) * 100) / 100; }
 
 function berat(g) {
   g = Number(g) || 0;

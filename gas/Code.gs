@@ -13,7 +13,7 @@ const ZON_MASA = 'Asia/Kuala_Lumpur';
 
 /* Tab dan lajur. Tab dicipta automatik jika tiada; lajur yang hilang ditambah di hujung. */
 const TAB = {
-  Produk:  ['id', 'nama', 'kategori', 'harga', 'berat_g', 'stok', 'aktif', 'gambar', 'keterangan', 'susunan', 'dikemaskini', 'harga_online'],
+  Produk:  ['id', 'nama', 'kategori', 'harga', 'berat_g', 'stok', 'aktif', 'gambar', 'keterangan', 'susunan', 'dikemaskini', 'harga_online', 'unit_pakej'],
   Pesanan: ['no', 'tarikh', 'nama', 'telefon', 'alamat', 'poskod', 'negeri', 'zon', 'item', 'berat_g', 'subtotal', 'kos_pos',
             'jumlah', 'bukti', 'status', 'tracking', 'tarikh_bayar', 'stok_ditolak', 'catatan', 'dikemaskini'],
   Jualan:  ['no', 'tarikh', 'item', 'jumlah', 'bayaran', 'tunai', 'baki'],
@@ -254,6 +254,7 @@ function bersihProduk(r) {
     id: String(r.id), nama: String(r.nama || ''), kategori: String(r.kategori || ''),
     harga: nombor(r.harga), berat_g: nombor(r.berat_g),
     harga_online: r.harga_online === '' || r.harga_online == null ? '' : nombor(r.harga_online),
+    unit_pakej: unitPakej(r),
     stok: r.stok === '' || r.stok === null ? '' : nombor(r.stok),
     aktif: aktifkah(r.aktif), gambar: String(r.gambar || ''), keterangan: String(r.keterangan || ''),
     susunan: r.susunan === '' ? 999 : nombor(r.susunan)
@@ -356,12 +357,14 @@ function aksiProdukSimpan(d) {
   if (!isFinite(harga) || harga < 0) throw new Error('Harga tidak sah.');
   let hargaOnline = String(p.harga_online == null ? '' : p.harga_online).trim();
   if (hargaOnline !== '') { hargaOnline = Number(hargaOnline); if (!isFinite(hargaOnline) || hargaOnline < 0) throw new Error('Harga online tidak sah.'); hargaOnline = bundar(hargaOnline); }
+  let pakej = String(p.unit_pakej == null ? '' : p.unit_pakej).trim();
+  if (pakej !== '') { pakej = Math.floor(Number(pakej)); if (!isFinite(pakej) || pakej < 2) throw new Error('Unit pakej mesti 2 atau lebih, atau kosong.'); }
   const berat = Number(p.berat_g);
   if (!isFinite(berat) || berat < 0) throw new Error('Berat tidak sah.');
   let stok = String(p.stok == null ? '' : p.stok).trim();
   if (stok !== '') { stok = Math.floor(Number(stok)); if (!isFinite(stok) || stok < 0) throw new Error('Stok tidak sah.'); }
   const o = {
-    nama: nama, kategori: String(p.kategori || '').trim(), harga: bundar(harga), harga_online: hargaOnline, berat_g: Math.round(berat),
+    nama: nama, kategori: String(p.kategori || '').trim(), harga: bundar(harga), harga_online: hargaOnline, unit_pakej: pakej, berat_g: Math.round(berat),
     stok: stok, aktif: p.aktif === false ? 'TIDAK' : 'YA', gambar: String(p.gambar || '').trim(),
     keterangan: String(p.keterangan || '').trim(), susunan: p.susunan === '' || p.susunan == null ? '' : nombor(p.susunan),
     dikemaskini: sekarang()
@@ -553,10 +556,17 @@ function noSeterusnya(tab, awalan) {
   return pre + ('00' + (max + 1)).slice(-3);
 }
 
-/** Harga online: setiap 3 unit produk sama = 3 x harga kedai; baki unit ikut harga online 1 unit (atau harga kedai jika kosong). */
+/** Unit pakej: kosong = tiada pakej; 2 ke atas = setiap N unit produk sama dikira ikut harga kedai. */
+function unitPakej(p) {
+  const n = Math.floor(Number(p.unit_pakej));
+  return p.unit_pakej === '' || p.unit_pakej == null || !isFinite(n) || n < 2 ? '' : n;
+}
+/** Harga online: 1 unit ikut harga online (atau harga kedai jika kosong); jika ada unit pakej N, setiap N unit = N x harga kedai. */
 function jumlahOnline(p, qty) {
   const satu = p.harga_online === '' || p.harga_online == null ? p.harga : p.harga_online;
-  return bundar(Math.floor(qty / 3) * 3 * p.harga + (qty % 3) * satu);
+  const n = unitPakej(p);
+  if (!n) return bundar(qty * satu);
+  return bundar(Math.floor(qty / n) * n * p.harga + (qty % n) * satu);
 }
 
 /** Kira item daripada harga dalam Sheet (harga dari pelayar tidak dipercayai). online=true guna harga online. */
