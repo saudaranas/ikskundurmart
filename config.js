@@ -47,6 +47,10 @@ function esc(s) {
 }
 
 function rm(n) { return 'RM' + (Number(n) || 0).toFixed(2); }
+/* Harga online: 1 unit ikut harga_online (jika diisi); setiap 3 unit produk sama = 3 x harga kedai. Sama seperti jumlahOnline() dalam GAS. */
+function hargaSatu(p) { return p.harga_online === '' || p.harga_online == null ? Number(p.harga) || 0 : Number(p.harga_online) || 0; }
+function adaPakej3(p) { return hargaSatu(p) > (Number(p.harga) || 0); }
+function jumlahBaris(p, q) { return Math.round((Math.floor(q / 3) * 3 * (Number(p.harga) || 0) + (q % 3) * hargaSatu(p)) * 100) / 100; }
 
 function berat(g) {
   g = Number(g) || 0;

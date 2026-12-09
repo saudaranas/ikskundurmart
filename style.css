@@ -496,3 +496,5 @@ dialog.sangat-lebar { width: min(64rem, calc(100% - 1.25rem)); }
 .hujung-artikel { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 2rem; }
 .berkaitan { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--garis); }
 .berkaitan h2 { font-size: 1.3rem; margin-bottom: 1rem; }
+.kad .pakej3 { display: block; font-family: var(--m); font-size: .8rem; color: var(--gula-2); background: var(--emas-pucat); border-radius: 6px; padding: .1rem .4rem; margin-top: .25rem; width: fit-content; }
+.pakej3-nota { font-family: var(--m); font-size: .92rem; color: var(--gula-2); background: var(--emas-pucat); border-radius: 8px; padding: .35rem .6rem; width: fit-content; }

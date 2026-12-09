@@ -124,7 +124,7 @@ function lukisProduk() {
     (A.produk.length ? A.produk.map(p =>
       '<div class="kotak baris-produk">' + gambarProduk(p, 'mini') +
         '<div><b>' + esc(p.nama) + '</b> ' + (p.aktif ? '' : '<span class="pil mati">Tidak aktif</span>') +
-        '<div class="kecil">' + rm(p.harga) + ' · ' + esc(berat(p.berat_g)) + ' · stok ' + (p.stok === '' ? '∞' : esc(p.stok)) + (p.kategori ? ' · ' + esc(p.kategori) : '') + '</div></div>' +
+        '<div class="kecil">kedai ' + rm(p.harga) + (p.harga_online !== '' && p.harga_online != null ? ' · online ' + rm(p.harga_online) : '') + ' · ' + esc(berat(p.berat_g)) + ' · stok ' + (p.stok === '' ? '∞' : esc(p.stok)) + (p.kategori ? ' · ' + esc(p.kategori) : '') + '</div></div>' +
         '<button class="btn kedua kecil" type="button" data-id="' + esc(p.id) + '">Ubah</button>' +
       '</div>').join('') : '<p class="kosong">Belum ada produk. Kedai sedang memaparkan produk contoh.</p>');
   document.getElementById('tambahProduk').onclick = () => borangProduk({ aktif: true, stok: '' });
@@ -137,10 +137,12 @@ function borangProduk(p) {
     '<div class="dlg-kepala"><h2>' + (p.id ? 'Ubah produk' : 'Produk baharu') + '</h2><button class="x" type="button" onclick="tutup()">×</button></div>' +
     '<form class="borang" id="fProduk">' +
       '<label>Nama produk<input name="nama" required value="' + esc(p.nama) + '"></label>' +
-      '<div class="dua"><label>Harga (RM)<input name="harga" type="number" step="0.01" min="0" inputmode="decimal" required value="' + esc(p.harga) + '"></label>' +
-      '<label>Berat (gram)<input name="berat_g" type="number" step="1" min="0" inputmode="numeric" required value="' + esc(p.berat_g) + '"></label></div>' +
-      '<div class="dua"><label>Stok <input name="stok" type="number" step="1" min="0" inputmode="numeric" placeholder="kosong = tiada had" value="' + esc(p.stok) + '"></label>' +
-      '<label>Kategori<input name="kategori" list="senaraiKat" value="' + esc(p.kategori) + '"><datalist id="senaraiKat">' + kat.map(k => '<option value="' + esc(k) + '">').join('') + '</datalist></label></div>' +
+      '<div class="dua"><label>Harga kedai / POS (RM)<input name="harga" type="number" step="0.01" min="0" inputmode="decimal" required value="' + esc(p.harga) + '"></label>' +
+      '<label>Harga online 1 unit (RM)<input name="harga_online" type="number" step="0.01" min="0" inputmode="decimal" placeholder="kosong = sama harga kedai" value="' + esc(p.harga_online) + '"></label></div>' +
+      '<p class="kecil" style="margin:-.3rem 0 .6rem">Online: setiap 3 unit produk sama dikira ikut harga kedai.</p>' +
+      '<div class="dua"><label>Berat (gram)<input name="berat_g" type="number" step="1" min="0" inputmode="numeric" required value="' + esc(p.berat_g) + '"></label>' +
+      '<label>Stok <input name="stok" type="number" step="1" min="0" inputmode="numeric" placeholder="kosong = tiada had" value="' + esc(p.stok) + '"></label></div>' +
+      '<label>Kategori<input name="kategori" list="senaraiKat" value="' + esc(p.kategori) + '"><datalist id="senaraiKat">' + kat.map(k => '<option value="' + esc(k) + '">').join('') + '</datalist></label>' +
       '<label>Keterangan<textarea name="keterangan">' + esc(p.keterangan) + '</textarea></label>' +
       '<label>Susunan (nombor kecil dipapar dahulu)<input name="susunan" type="number" step="1" value="' + esc(p.susunan === 999 ? '' : p.susunan) + '"></label>' +
       '<div><b>Gambar</b><div class="deret" style="margin-top:.4rem"><span id="pratontonGambar">' + gambarProduk(p.nama ? p : { nama: '?', gambar: p.gambar }, 'pratonton') + '</span>' +

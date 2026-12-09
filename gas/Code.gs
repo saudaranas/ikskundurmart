@@ -13,7 +13,7 @@ const ZON_MASA = 'Asia/Kuala_Lumpur';
 
 /* Tab dan lajur. Tab dicipta automatik jika tiada; lajur yang hilang ditambah di hujung. */
 const TAB = {
-  Produk:  ['id', 'nama', 'kategori', 'harga', 'berat_g', 'stok', 'aktif', 'gambar', 'keterangan', 'susunan', 'dikemaskini'],
+  Produk:  ['id', 'nama', 'kategori', 'harga', 'berat_g', 'stok', 'aktif', 'gambar', 'keterangan', 'susunan', 'dikemaskini', 'harga_online'],
   Pesanan: ['no', 'tarikh', 'nama', 'telefon', 'alamat', 'poskod', 'negeri', 'zon', 'item', 'berat_g', 'subtotal', 'kos_pos',
             'jumlah', 'bukti', 'status', 'tracking', 'tarikh_bayar', 'stok_ditolak', 'catatan', 'dikemaskini'],
   Jualan:  ['no', 'tarikh', 'item', 'jumlah', 'bayaran', 'tunai', 'baki'],
@@ -253,6 +253,7 @@ function bersihProduk(r) {
   return {
     id: String(r.id), nama: String(r.nama || ''), kategori: String(r.kategori || ''),
     harga: nombor(r.harga), berat_g: nombor(r.berat_g),
+    harga_online: r.harga_online === '' || r.harga_online == null ? '' : nombor(r.harga_online),
     stok: r.stok === '' || r.stok === null ? '' : nombor(r.stok),
     aktif: aktifkah(r.aktif), gambar: String(r.gambar || ''), keterangan: String(r.keterangan || ''),
     susunan: r.susunan === '' ? 999 : nombor(r.susunan)
@@ -353,12 +354,14 @@ function aksiProdukSimpan(d) {
   if (!nama) throw new Error('Nama produk wajib diisi.');
   const harga = Number(p.harga);
   if (!isFinite(harga) || harga < 0) throw new Error('Harga tidak sah.');
+  let hargaOnline = String(p.harga_online == null ? '' : p.harga_online).trim();
+  if (hargaOnline !== '') { hargaOnline = Number(hargaOnline); if (!isFinite(hargaOnline) || hargaOnline < 0) throw new Error('Harga online tidak sah.'); hargaOnline = bundar(hargaOnline); }
   const berat = Number(p.berat_g);
   if (!isFinite(berat) || berat < 0) throw new Error('Berat tidak sah.');
   let stok = String(p.stok == null ? '' : p.stok).trim();
   if (stok !== '') { stok = Math.floor(Number(stok)); if (!isFinite(stok) || stok < 0) throw new Error('Stok tidak sah.'); }
   const o = {
-    nama: nama, kategori: String(p.kategori || '').trim(), harga: bundar(harga), berat_g: Math.round(berat),
+    nama: nama, kategori: String(p.kategori || '').trim(), harga: bundar(harga), harga_online: hargaOnline, berat_g: Math.round(berat),
     stok: stok, aktif: p.aktif === false ? 'TIDAK' : 'YA', gambar: String(p.gambar || '').trim(),
     keterangan: String(p.keterangan || '').trim(), susunan: p.susunan === '' || p.susunan == null ? '' : nombor(p.susunan),
     dikemaskini: sekarang()
@@ -550,8 +553,14 @@ function noSeterusnya(tab, awalan) {
   return pre + ('00' + (max + 1)).slice(-3);
 }
 
-/** Kira item daripada harga dalam Sheet (harga dari pelayar tidak dipercayai). */
-function kiraItem(senarai, semakStok) {
+/** Harga online: setiap 3 unit produk sama = 3 x harga kedai; baki unit ikut harga online 1 unit (atau harga kedai jika kosong). */
+function jumlahOnline(p, qty) {
+  const satu = p.harga_online === '' || p.harga_online == null ? p.harga : p.harga_online;
+  return bundar(Math.floor(qty / 3) * 3 * p.harga + (qty % 3) * satu);
+}
+
+/** Kira item daripada harga dalam Sheet (harga dari pelayar tidak dipercayai). online=true guna harga online. */
+function kiraItem(senarai, semakStok, online) {
   if (!Array.isArray(senarai) || !senarai.length) throw new Error('Troli kosong.');
   if (senarai.length > 60) throw new Error('Terlalu banyak item.');
   const peta = {};
@@ -565,8 +574,9 @@ function kiraItem(senarai, semakStok) {
     if (semakStok && p.stok !== '' && p.stok < qty) {
       throw new Error(p.stok > 0 ? 'Stok ' + p.nama + ' tinggal ' + p.stok + ' sahaja.' : p.nama + ' sudah habis stok.');
     }
-    item.push({ id: p.id, nama: p.nama, harga: p.harga, qty: qty, berat_g: p.berat_g });
-    subtotal += p.harga * qty; berat += p.berat_g * qty;
+    const baris = online ? jumlahOnline(p, qty) : bundar(p.harga * qty);
+    item.push({ id: p.id, nama: p.nama, harga: baris / qty, qty: qty, berat_g: p.berat_g });
+    subtotal += baris; berat += p.berat_g * qty;
   });
   return { item: item, subtotal: bundar(subtotal), berat: berat };
 }
@@ -588,7 +598,7 @@ function aksiPesan(d) {
   const lock = kunci();
   try {
     const t = bacaTetapan();
-    const k = kiraItem(d.item, true);
+    const k = kiraItem(d.item, true, true);
     const kos = kiraPos(k.berat, k.subtotal, negeri, t);
     const jumlah = bundar(k.subtotal + kos);
     if (d.jumlahDijangka != null && Math.abs(Number(d.jumlahDijangka) - jumlah) > 0.009) {
