@@ -108,9 +108,12 @@ const AKSI = {
 function ss() { return SpreadsheetApp.getActiveSpreadsheet(); }
 
 /** Boleh juga dijalankan manual dari editor (pilih pastikanTab → Run) */
+/** Kunci cache berubah bila senarai lajur TAB berubah, supaya lajur baru ditambah serta-merta. */
+function kunciTab() { return 'tab_ok_' + JSON.stringify(TAB).length; }
+
 function pastikanTab() {
   const cache = CacheService.getScriptCache();
-  if (cache.get('tab_ok_v3')) return;
+  if (cache.get(kunciTab())) return;
   const book = ss();
   Object.keys(TAB).forEach(nama => {
     let sh = book.getSheetByName(nama);
@@ -142,7 +145,7 @@ function pastikanTab() {
   // Padam Sheet1 kosong jika ada
   const s1 = book.getSheetByName('Sheet1') || book.getSheetByName('Helaian1');
   if (s1 && s1.getLastRow() === 0 && book.getSheets().length > 1) book.deleteSheet(s1);
-  cache.put('tab_ok_v3', '1', 21600);
+  cache.put(kunciTab(), '1', 21600);
 }
 
 function tajuk(sh) { return sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String); }
