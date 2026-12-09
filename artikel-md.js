@@ -8,7 +8,7 @@
  */
 const ArtikelMD = (() => {
   const urlGambar = u => /^https:\/\/[^\s"'<>\\()]+$/.test(u);
-  const urlPautan = u => /^https:\/\/[^\s"'<>\\]+$/.test(u) || /^#[\w\-=.]*$/.test(u) || /^\/[\w\-./?=&%]*$/.test(u) || /^\.\.?\/[\w\-./?=&%]*$/.test(u);
+  const urlPautan = u => /^https:\/\/[^\s"'<>\\]+$/.test(u) || /^#[\w\-=.]*$/.test(u) || /^\/[\w\-./?=&%#]*$/.test(u) || /^\.\.?\/[\w\-./?=&%]*$/.test(u);
 
   function sebaris(t) {
     const re = /!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\(([^)\s]+)\)|\*\*(.+?)\*\*|\*([^*\s][^*]*?)\*/g;
