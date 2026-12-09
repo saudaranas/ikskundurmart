@@ -466,3 +466,30 @@ dialog.sangat-lebar { width: min(64rem, calc(100% - 1.25rem)); }
 .produk-kosong { grid-column: 1 / -1; background: var(--kertas); border: 1px solid var(--garis); border-radius: 16px; padding: 1.4rem 1.3rem; max-width: 40rem; }
 .produk-kosong h3 { margin: 0 0 .4rem; font: 700 1.2rem var(--t); color: var(--gula); }
 .produk-kosong p { margin: 0 0 1rem; color: var(--gula-2); line-height: 1.55; }
+
+/* ---------- Halaman artikel: lajur utama + sidebar kanan ---------- */
+.susun-baca { max-width: var(--lebar); margin: 0 auto; padding: 0 0 3rem; display: grid; gap: 1.5rem; }
+.susun-baca .baca { max-width: none; padding-bottom: 0; }
+.sisi { padding: 0 1rem; display: grid; gap: 1rem; align-content: start; }
+.kotak-sisi { background: var(--kertas); border: 1px solid var(--garis); border-radius: 14px; padding: 1rem 1.1rem; }
+.kotak-sisi h2 { font-size: 1.05rem; margin-bottom: .7rem; }
+.kotak-sisi p { font-size: .92rem; margin: 0 0 .7rem; color: var(--gula-2); }
+.kotak-sisi input[type=search] { width: 100%; }
+.senarai-sisi { list-style: none; margin: 0; padding: 0; }
+.senarai-sisi li { padding: .55rem 0; border-top: 1px solid var(--garis); }
+.senarai-sisi li:first-child { border-top: 0; padding-top: 0; }
+.senarai-sisi a { font-weight: 600; line-height: 1.3; display: block; color: var(--gula); text-decoration: none; }
+.senarai-sisi a:hover { text-decoration: underline; }
+.senarai-sisi li.kini a { color: var(--pandan); }
+.senarai-sisi time { font-size: .8rem; color: var(--kelabu); }
+.produk-sisi { display: grid; gap: .6rem; margin-bottom: .8rem; }
+.item-sisi { display: flex; gap: .7rem; align-items: center; color: var(--gula); text-decoration: none; }
+.item-sisi img, .item-sisi .ganti { width: 3.6rem; height: 3.6rem; border-radius: 10px; object-fit: cover; flex: none; }
+.item-sisi b { display: block; font-size: .92rem; line-height: 1.25; }
+.item-sisi .harga { font-family: var(--m); color: var(--pandan); font-size: .88rem; }
+.item-sisi:hover b { text-decoration: underline; }
+@media (min-width: 960px) {
+  .susun-baca { grid-template-columns: minmax(0, 1fr) 19rem; padding: 0 1rem 3rem; gap: 2rem; }
+  .susun-baca .baca { padding-left: 0; padding-right: 0; }
+  .sisi { padding: 1.5rem 0 0; position: sticky; top: 5rem; }
+}

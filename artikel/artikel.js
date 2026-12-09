@@ -8,6 +8,49 @@ document.addEventListener('DOMContentLoaded', () => {
   if (slug) bacaArtikel(slug); else senarai();
 });
 
+/* ---------- Sidebar kanan: cari, artikel terkini, produk pilihan, kedai ---------- */
+let _semuaArtikel = null;
+async function semuaArtikel() {
+  if (_semuaArtikel) return _semuaArtikel;
+  try { _semuaArtikel = adaApi() ? ((await api('artikel')).artikel || []) : []; } catch (e) { _semuaArtikel = []; }
+  return _semuaArtikel;
+}
+function susun(utamaHtml) {
+  return '<div class="susun-baca"><div class="lajur-utama">' + utamaHtml + '</div>' +
+    '<aside class="sisi" id="sisi" aria-label="Sidebar">' +
+      '<section class="kotak-sisi"><h2>Cari artikel</h2>' +
+        '<form id="borangCari" role="search"><input type="search" id="cariArtikel" placeholder="Contoh: dodol" aria-label="Cari artikel"></form></section>' +
+      '<section class="kotak-sisi" id="sisiTerkini" hidden><h2>Artikel terkini</h2><ul class="senarai-sisi"></ul></section>' +
+      '<section class="kotak-sisi" id="sisiProduk" hidden><h2>Produk pilihan</h2><div class="produk-sisi"></div>' +
+        '<a class="btn kecil" href="../#produk">Lihat semua produk</a></section>' +
+      '<section class="kotak-sisi"><h2>Singgah ke kedai</h2><p>' + esc(IKS.ALAMAT) + '</p><p>' + IKS.WAKTU.map(esc).join('<br>') + '</p>' +
+        '<a class="btn kecil kedua" href="' + esc(IKS.MAPS) + '" target="_blank" rel="noopener">Buka di Google Maps</a></section>' +
+    '</aside></div>';
+}
+async function isiSisi(slugKini, padanCari) {
+  const borang = document.getElementById('borangCari'), input = document.getElementById('cariArtikel');
+  const q = new URLSearchParams(location.search).get('q') || '';
+  input.value = q;
+  borang.onsubmit = e => { e.preventDefault(); if (padanCari) padanCari(input.value); else location.href = './?q=' + encodeURIComponent(input.value.trim()); };
+  if (padanCari) input.oninput = () => padanCari(input.value);
+  const art = await semuaArtikel();
+  if (art.length) {
+    const t = document.getElementById('sisiTerkini');
+    t.querySelector('ul').innerHTML = art.slice(0, 6).map(a => '<li' + (a.slug === slugKini ? ' class="kini"' : '') + '><a href="?a=' + esc(encodeURIComponent(a.slug)) + '">' +
+      esc(a.tajuk) + '</a>' + (a.tarikh ? '<time>' + esc(tarikhPapar(a.tarikh)) + '</time>' : '') + '</li>').join('');
+    t.hidden = false;
+  }
+  if (!adaApi()) return;
+  try {
+    const pr = ((await api('produk')).produk || []).filter(p => p.aktif !== false && p.nama).slice(0, 3);
+    if (!pr.length) return;
+    const box = document.getElementById('sisiProduk');
+    box.querySelector('.produk-sisi').innerHTML = pr.map(p => '<a class="item-sisi" href="../#produk">' + gambarProduk(p, 'gambar-sisi') +
+      '<span><b>' + esc(p.nama) + '</b><span class="harga">' + rm(p.harga) + '</span></span></a>').join('');
+    box.hidden = false;
+  } catch (e) { /* sidebar produk pilihan sahaja; abaikan ralat */ }
+}
+
 function setMeta(tajuk, keterangan, gambar) {
   document.title = tajuk;
   const set = (sel, attr, nilai) => {
@@ -38,10 +81,20 @@ async function senarai() {
       if (!/tidak dikenali/i.test(e.message)) { el.innerHTML = '<div class="baca">' + ralatHtml(e.message) + '</div>'; return; }
     }
   }
-  el.innerHTML = '<div class="baca"><h1>Artikel</h1>' +
-    (artikel.length ? '<div class="senarai-artikel">' + artikel.map(kadArtikelSenarai).join('') + '</div>'
+  _semuaArtikel = artikel;
+  el.innerHTML = susun('<div class="baca"><h1>Artikel</h1>' +
+    (artikel.length ? '<p class="kosong" id="tiadaPadan" hidden>Tiada artikel yang sepadan.</p><div class="senarai-artikel" id="senaraiArtikel">' + artikel.map(kadArtikelSenarai).join('') + '</div>'
       : '<p class="kosong">Belum ada artikel.</p>') +
-    '</div>';
+    '</div>');
+  const tapis = q => {
+    const k = String(q || '').toLowerCase().trim();
+    const kad = document.querySelectorAll('#senaraiArtikel .kad-artikel');
+    let n = 0;
+    kad.forEach((c, i) => { const a = artikel[i]; const ok = !k || (a.tajuk + ' ' + (a.ringkasan || '') + ' ' + (a.isi || '')).toLowerCase().includes(k); c.hidden = !ok; if (ok) n++; });
+    const t = document.getElementById('tiadaPadan'); if (t) t.hidden = n > 0;
+  };
+  isiSisi(null, tapis);
+  const q = new URLSearchParams(location.search).get('q'); if (q) tapis(q);
 }
 
 async function bacaArtikel(slug) {
@@ -62,7 +115,7 @@ async function bacaArtikel(slug) {
   // Gambar halaman/kongsi 1200×630; jika tiada, guna gambar kad 1:1
   const besar = a.gambar_besar || a.gambar;
   setMeta(a.tajuk + ' – ' + nama, ket, besar);
-  el.innerHTML =
+  el.innerHTML = susun(
     '<article class="baca">' +
       '<a class="balik" href="./">&larr; Semua artikel</a>' +
       '<h1>' + esc(a.tajuk) + '</h1>' +
@@ -70,5 +123,6 @@ async function bacaArtikel(slug) {
       (besar ? '<img class="muka" src="' + esc(besar) + '" alt="">' : '') +
       '<div class="artikel-isi">' + ArtikelMD.html(a.isi) + '</div>' +
       '<p style="margin-top:2rem"><a class="btn emas" href="../#produk">Lihat produk di kedai</a></p>' +
-    '</article>';
+    '</article>');
+  isiSisi(slug);
 }
