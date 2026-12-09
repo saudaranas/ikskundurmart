@@ -20,7 +20,7 @@ const ArtikelMD = (() => {
       } else if (m[4] !== undefined) {
         if (urlPautan(m[4])) {
           const luar = /^https:/.test(m[4]);
-          out += '<a href="' + esc(m[4]) + '"' + (luar ? ' target="_blank" rel="noopener nofollow"' : '') + '>' + sebaris(m[3]) + '</a>';
+          out += '<a href="' + esc(String(m[4]).replace(/^(https:\/\/ikskundurmart\.com)?\/artikel\/\?a=([^&#]+)$/, '/artikel/$2/')) + '"' + (luar ? ' target="_blank" rel="noopener nofollow"' : '') + '>' + sebaris(m[3]) + '</a>';
         } else out += esc(m[0]);
       } else if (m[5] !== undefined) out += '<strong>' + sebaris(m[5]) + '</strong>';
       else out += '<em>' + sebaris(m[6]) + '</em>';

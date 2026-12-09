@@ -1,10 +1,14 @@
+function urlArtikel(slug) { return '/artikel/' + encodeURIComponent(slug) + '/'; }
 /* ============ IKS Kundur Mart – artikel/artikel.js ============
  * /artikel/          senarai artikel yang diterbitkan
- * /artikel/?a=SLUG   baca satu artikel
+ * /artikel/SLUG/     baca satu artikel (?a=SLUG lama dialih ke URL bersih)
  */
 document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('tahun').textContent = new Date().getFullYear();
-  const slug = new URLSearchParams(location.search).get('a');
+  const qa = new URLSearchParams(location.search).get('a');
+  const m = location.pathname.match(/^\/artikel\/([^/]+)\/?$/);
+  const slug = qa || (m ? decodeURIComponent(m[1]) : null);
+  if (qa) history.replaceState(null, '', urlArtikel(qa));
   if (slug) bacaArtikel(slug); else senarai();
 });
 
@@ -22,7 +26,7 @@ function susun(utamaHtml) {
         '<form id="borangCari" role="search"><input type="search" id="cariArtikel" placeholder="Contoh: dodol" aria-label="Cari artikel"></form></section>' +
       '<section class="kotak-sisi" id="sisiTerkini" hidden><h2>Artikel terkini</h2><ul class="senarai-sisi"></ul></section>' +
       '<section class="kotak-sisi" id="sisiProduk" hidden><h2>Produk pilihan</h2><div class="produk-sisi"></div>' +
-        '<a class="btn kecil" href="../#produk">Lihat semua produk</a></section>' +
+        '<a class="btn kecil" href="/#produk">Lihat semua produk</a></section>' +
       '<section class="kotak-sisi"><h2>Singgah ke kedai</h2><p>' + esc(IKS.ALAMAT) + '</p><p>' + IKS.WAKTU.map(esc).join('<br>') + '</p>' +
         '<a class="btn kecil kedua" href="' + esc(IKS.MAPS) + '" target="_blank" rel="noopener">Buka di Google Maps</a></section>' +
     '</aside></div>';
@@ -31,12 +35,12 @@ async function isiSisi(slugKini, padanCari) {
   const borang = document.getElementById('borangCari'), input = document.getElementById('cariArtikel');
   const q = new URLSearchParams(location.search).get('q') || '';
   input.value = q;
-  borang.onsubmit = e => { e.preventDefault(); if (padanCari) padanCari(input.value); else location.href = './?q=' + encodeURIComponent(input.value.trim()); };
+  borang.onsubmit = e => { e.preventDefault(); if (padanCari) padanCari(input.value); else location.href = '/artikel/?q=' + encodeURIComponent(input.value.trim()); };
   if (padanCari) input.oninput = () => padanCari(input.value);
   const art = await semuaArtikel();
   if (art.length) {
     const t = document.getElementById('sisiTerkini');
-    t.querySelector('ul').innerHTML = art.slice(0, 6).map(a => '<li' + (a.slug === slugKini ? ' class="kini"' : '') + '><a href="?a=' + esc(encodeURIComponent(a.slug)) + '">' +
+    t.querySelector('ul').innerHTML = art.slice(0, 6).map(a => '<li' + (a.slug === slugKini ? ' class="kini"' : '') + '><a href="' + esc(urlArtikel(a.slug)) + '">' +
       esc(a.tajuk) + '</a>' + (a.tarikh ? '<time>' + esc(tarikhPapar(a.tarikh)) + '</time>' : '') + '</li>').join('');
     t.hidden = false;
   }
@@ -45,7 +49,7 @@ async function isiSisi(slugKini, padanCari) {
     const pr = ((await api('produk')).produk || []).filter(p => p.aktif !== false && p.nama).slice(0, 3);
     if (!pr.length) return;
     const box = document.getElementById('sisiProduk');
-    box.querySelector('.produk-sisi').innerHTML = pr.map(p => '<a class="item-sisi" href="../#produk">' + gambarProduk(p, 'gambar-sisi') +
+    box.querySelector('.produk-sisi').innerHTML = pr.map(p => '<a class="item-sisi" href="/#produk">' + gambarProduk(p, 'gambar-sisi') +
       '<span><b>' + esc(p.nama) + '</b><span class="harga">' + rm(p.harga) + '</span></span></a>').join('');
     box.hidden = false;
   } catch (e) { /* sidebar produk pilihan sahaja; abaikan ralat */ }
@@ -65,7 +69,7 @@ function setMeta(tajuk, keterangan, gambar) {
 }
 
 function kadArtikelSenarai(a) {
-  return '<a class="kad-artikel" href="?a=' + esc(encodeURIComponent(a.slug)) + '">' +
+  return '<a class="kad-artikel" href="' + esc(urlArtikel(a.slug)) + '">' +
     ((a.gambar || a.gambar_besar) ? '<img src="' + esc(a.gambar || a.gambar_besar) + '" alt="" loading="lazy">' : '') +
     '<span class="isi">' + (a.tarikh ? '<time datetime="' + esc(a.tarikh) + '">' + esc(tarikhPapar(a.tarikh)) + '</time>' : '') +
       '<b>' + esc(a.tajuk) + '</b>' + (a.ringkasan ? '<span class="ringkas-teks">' + esc(a.ringkasan) + '</span>' : '') + '</span></a>';
@@ -106,7 +110,7 @@ async function bacaArtikel(slug) {
   }
   if (!a) {
     setMeta('Artikel tidak dijumpai – IKS Kundur', 'Artikel dari IKS Kundur.');
-    el.innerHTML = '<div class="baca"><a class="balik" href="./">&larr; Semua artikel</a>' +
+    el.innerHTML = '<div class="baca"><a class="balik" href="/artikel/">&larr; Semua artikel</a>' +
       (ralat ? ralatHtml(ralat) : '<h1>Artikel tidak dijumpai</h1><p>Artikel ini mungkin telah dipadam atau belum diterbitkan.</p>') + '</div>';
     return;
   }
@@ -117,14 +121,14 @@ async function bacaArtikel(slug) {
   setMeta(a.tajuk + ' – ' + nama, ket, besar);
   el.innerHTML = susun(
     '<article class="baca">' +
-      '<a class="balik" href="./">&larr; Semua artikel</a>' +
+      '<a class="balik" href="/artikel/">&larr; Semua artikel</a>' +
       '<h1>' + esc(a.tajuk) + '</h1>' +
       (a.tarikh ? '<p class="meta"><time datetime="' + esc(a.tarikh) + '">' + esc(tarikhPapar(a.tarikh)) + '</time></p>' : '') +
       (besar ? '<img class="muka" src="' + esc(besar) + '" alt="">' : '') +
       '<div class="artikel-isi">' + ArtikelMD.html(a.isi) + '</div>' +
       '<div class="hujung-artikel">' +
-        '<a class="btn wa" href="https://wa.me/?text=' + encodeURIComponent(a.tajuk + ' ' + location.origin + location.pathname + '?a=' + encodeURIComponent(slug)) + '" target="_blank" rel="noopener">Kongsi ke WhatsApp</a>' +
-        '<a class="btn emas" href="../#produk">Lihat produk di kedai</a>' +
+        '<a class="btn wa" href="https://wa.me/?text=' + encodeURIComponent(a.tajuk + ' ' + location.origin + urlArtikel(slug)) + '" target="_blank" rel="noopener">Kongsi ke WhatsApp</a>' +
+        '<a class="btn emas" href="/#produk">Lihat produk di kedai</a>' +
       '</div>' +
       '<section class="berkaitan" id="berkaitan" hidden><h2>Artikel berkaitan</h2><div class="senarai-artikel"></div></section>' +
     '</article>');

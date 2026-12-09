@@ -78,7 +78,7 @@ async function muat() {
    - Kalau lebih: gelung tanpa sambungan, anjak satu kad setiap 5 saat, berhenti bila hover/sentuh/fokus.
    - Sentiasa bergerak walaupun peranti set kurangkan animasi (permintaan pemilik). */
 function kadBacaan(a, salinan) {
-  const href = 'artikel/?a=' + encodeURIComponent(a.slug);
+  const href = '/artikel/' + encodeURIComponent(a.slug) + '/';
   const g = a.gambar || a.gambar_besar;
   return '<a class="kad-bacaan" href="' + esc(href) + '"' + (salinan ? ' aria-hidden="true" tabindex="-1" data-salinan="1"' : '') + '>' +
     '<div class="ka-img">' + (g ? '<img src="' + esc(g) + '" alt="" loading="lazy">' : '<span class="ka-ganti" aria-hidden="true">K</span>') + '</div>' +

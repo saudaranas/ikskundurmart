@@ -354,7 +354,7 @@ function borangSlaid(i) {
       '<label>Tajuk (untuk pembaca skrin &amp; Google, tidak dipapar)<input name="tajuk" maxlength="80" value="' + esc(s.tajuk) + '" placeholder="cth: Dodol kacau kawah dari Kampung Kundur"></label>' +
       '<label>Pautan bila poster ditekan (pilihan)<input name="pautan" list="senaraiPautan" value="' + esc(s.pautan) + '" placeholder="/#produk"><datalist id="senaraiPautan"><option value="/#produk"><option value="/artikel/">' +
         A.produk.map(p => '<option value="#p=' + esc(p.id) + '">' + esc(p.nama) + '</option>').join('') + '</datalist></label>' +
-      '<p class="kecil" style="margin:-.4rem 0 0">/#produk = senarai produk. #p=ID = buka satu produk. /artikel/?a=slug = satu artikel. Atau pautan penuh https://</p>' +
+      '<p class="kecil" style="margin:-.4rem 0 0">/#produk = senarai produk. #p=ID = buka satu produk. /artikel/slug/ = satu artikel. Atau pautan penuh https://</p>' +
       '<label class="cek"><input type="checkbox" name="aktif"' + (s.aktif !== false ? ' checked' : '') + '> Aktif (dipapar di kedai)</label>' +
       '<div id="ralatSlaid"></div>' +
       '<div class="deret antara">' + (i >= 0 ? '<button class="btn bahaya" type="button" id="padamSlaid">Padam</button>' : '<span></span>') +
@@ -408,9 +408,9 @@ function lukisArtikel() {
       '<div class="kotak baris-produk">' +
         (a.gambar ? '<img class="mini" src="' + esc(a.gambar) + '" alt="">' : '<div class="mini slaid-mini w-gula"></div>') +
         '<div><b>' + esc(a.tajuk) + '</b> ' + (a.terbit ? '<span class="pil bayar">Diterbitkan</span>' : '<span class="pil mati">Draf</span>') +
-          '<div class="kecil">' + esc(tarikhPapar(a.tarikh)) + ' · /artikel/?a=' + esc(a.slug) + '</div></div>' +
+          '<div class="kecil">' + esc(tarikhPapar(a.tarikh)) + ' · /artikel/' + esc(a.slug) + '/</div></div>' +
         '<div class="deret" style="gap:.3rem">' +
-          (a.terbit ? '<a class="btn kedua kecil" href="../artikel/?a=' + esc(encodeURIComponent(a.slug)) + '" target="_blank" rel="noopener">Lihat</a>' : '') +
+          (a.terbit ? '<a class="btn kedua kecil" href="/artikel/' + esc(encodeURIComponent(a.slug)) + '/" target="_blank" rel="noopener">Lihat</a>' : '') +
           '<button class="btn kedua kecil" type="button" data-id="' + esc(a.id) + '">Ubah</button></div>' +
       '</div>').join('') : '<p class="kosong">Belum ada artikel. Bahagian Artikel di laman utama disorok sehingga ada artikel diterbitkan.</p>');
   document.getElementById('tambahArtikel').onclick = () => borangArtikel({ terbit: false, tarikh: hariIniMY() });
@@ -441,7 +441,7 @@ function borangArtikel(a) {
   const f = document.getElementById('fArtikel');
   const r = document.getElementById('ralatArtikel');
   let slugManual = !!a.slug;
-  const alamat = () => { document.getElementById('contohAlamat').textContent = 'Alamat: ' + location.origin + '/artikel/?a=' + (f.slug.value || slugDari(f.tajuk.value) || '…'); };
+  const alamat = () => { document.getElementById('contohAlamat').textContent = 'Alamat: ' + location.origin + '/artikel/' + (f.slug.value || slugDari(f.tajuk.value) || '…') + '/'; };
   const pratonton = () => { document.getElementById('pratontonIsi').innerHTML = ArtikelMD.html(f.isi.value) || '<p class="kecil">Kosong</p>'; };
   f.tajuk.oninput = () => { if (!slugManual) f.slug.value = slugDari(f.tajuk.value); alamat(); };
   f.slug.oninput = () => { slugManual = !!f.slug.value; alamat(); };
