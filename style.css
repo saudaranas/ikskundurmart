@@ -150,7 +150,9 @@ main section[id] { scroll-margin-top: 4.75rem; }
 .notis { background: var(--emas-pucat); border: 1px dashed var(--emas); border-radius: 12px; padding: .75rem 1rem; font-size: .92rem; margin-bottom: 1rem; }
 
 /* ---------- Lawati ---------- */
-.lawati { background: var(--gula); color: var(--santan); padding: 2.5rem 0; }
+.lawati { position: relative; overflow: hidden; background: var(--gula); color: var(--santan); padding: 2.5rem 0; }
+.lawati::before { content: ''; position: absolute; inset: 0; background: url('img/corak-buluh-panda.svg') repeat left top / 420px 300px; opacity: .13; pointer-events: none; }
+.lawati .wrap { position: relative; }
 .lawati h2 { color: var(--emas-pucat); }
 .lawati .wrap { display: grid; gap: 1.25rem; }
 .lawati a.btn { align-self: start; }
