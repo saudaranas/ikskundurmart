@@ -157,7 +157,8 @@ main section[id] { scroll-margin-top: 4.75rem; }
 .lawati .wrap { display: grid; gap: 1.25rem; }
 .lawati a.btn { align-self: start; }
 @media (min-width: 760px) { .lawati .wrap { grid-template-columns: 1.4fr 1fr; align-items: center; } }
-.kaki { background: #0e2c1a; color: #c6d6ca; font-size: .85rem; padding: 1.25rem 0 6rem; }
+.kaki { background: #0e2c1a; color: #c6d6ca; font-size: .85rem; padding: 1.25rem 0; text-align: center; }
+body.ada-troli .kaki { padding-bottom: 5.5rem; } /* ruang untuk bar troli bila ada barang */
 .kaki a { color: var(--emas-pucat); }
 
 /* ---------- Bar troli terapung ---------- */

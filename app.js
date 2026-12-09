@@ -295,6 +295,7 @@ function simpanTroli() {
   const b = document.getElementById('bilTroli');
   b.hidden = !r.bil; b.textContent = r.bil;
   document.getElementById('barTroli').hidden = !r.bil;
+  document.body.classList.toggle('ada-troli', !!r.bil);
   document.getElementById('barBil').textContent = r.bil;
   document.getElementById('barJum').textContent = rm(r.subtotal);
 }
