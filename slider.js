@@ -7,11 +7,11 @@
 
 // Poster lalai = gambar sebenar kedai (sama seperti dalam Tetapan). Dipakai sebelum data dari Sheet sampai.
 const SLIDER_LALAI = [
-  { id: 'skedai', warna: 'gula', gambar: 'https://ikskundurmart.com/img/slaid/kedai-komputer.jpg', gambar_mobile: 'https://ikskundurmart.com/img/slaid/kedai-telefon.jpg', tajuk: 'Kedai kami di Kampung Kundur Hulu', subtajuk: '', butang: '', pautan: '/#lokasi' },
-  { id: 'skacaudodol', warna: 'gula', gambar: 'https://ikskundurmart.com/img/slaid/kacau-dodol-komputer.jpg', gambar_mobile: 'https://ikskundurmart.com/img/slaid/kacau-dodol-telefon.jpg', tajuk: 'Dodol Paneh, dikacau di kedai', subtajuk: '', butang: '', pautan: '/#produk' },
-  { id: 'sgeraidodol', warna: 'gula', gambar: 'https://ikskundurmart.com/img/slaid/gerai-dodol-komputer.jpg', gambar_mobile: 'https://ikskundurmart.com/img/slaid/gerai-dodol-telefon.jpg', tajuk: 'Dodol, wajik dan sirat', subtajuk: '', butang: '', pautan: '/#produk' },
-  { id: 'srakkuih', warna: 'gula', gambar: 'https://ikskundurmart.com/img/slaid/rak-kuih-komputer.jpg', gambar_mobile: 'https://ikskundurmart.com/img/slaid/rak-kuih-telefon.jpg', tajuk: 'Kuih, kerepek dan buah tangan kampung', subtajuk: '', butang: '', pautan: '/#produk' },
-  { id: 'skeluarga', warna: 'gula', gambar: 'https://ikskundurmart.com/img/slaid/keluarga-komputer.jpg', gambar_mobile: 'https://ikskundurmart.com/img/slaid/keluarga-telefon.jpg', tajuk: 'Singgah bersama keluarga', subtajuk: '', butang: '', pautan: '/#lokasi' }
+  { id: 'skedai', warna: 'gula', gambar: 'https://ikskundurmart.com/img/slaid/kedai-komputer.jpg?v=2', gambar_mobile: 'https://ikskundurmart.com/img/slaid/kedai-telefon.jpg?v=2', tajuk: 'Kedai kami di Kampung Kundur Hulu', subtajuk: '', butang: '', pautan: '/#lokasi' },
+  { id: 'skacaudodol', warna: 'gula', gambar: 'https://ikskundurmart.com/img/slaid/kacau-dodol-komputer.jpg?v=2', gambar_mobile: 'https://ikskundurmart.com/img/slaid/kacau-dodol-telefon.jpg?v=2', tajuk: 'Dodol Paneh, dikacau di kedai', subtajuk: '', butang: '', pautan: '/#produk' },
+  { id: 'sgeraidodol', warna: 'gula', gambar: 'https://ikskundurmart.com/img/slaid/gerai-dodol-komputer.jpg?v=2', gambar_mobile: 'https://ikskundurmart.com/img/slaid/gerai-dodol-telefon.jpg?v=2', tajuk: 'Dodol, wajik dan sirat', subtajuk: '', butang: '', pautan: '/#produk' },
+  { id: 'srakkuih', warna: 'gula', gambar: 'https://ikskundurmart.com/img/slaid/rak-kuih-komputer.jpg?v=2', gambar_mobile: 'https://ikskundurmart.com/img/slaid/rak-kuih-telefon.jpg?v=2', tajuk: 'Kuih, kerepek dan buah tangan kampung', subtajuk: '', butang: '', pautan: '/#produk' },
+  { id: 'skeluarga', warna: 'gula', gambar: 'https://ikskundurmart.com/img/slaid/keluarga-komputer.jpg?v=2', gambar_mobile: 'https://ikskundurmart.com/img/slaid/keluarga-telefon.jpg?v=2', tajuk: 'Singgah bersama keluarga', subtajuk: '', butang: '', pautan: '/#lokasi' }
 ];
 
 const Slider = (() => {

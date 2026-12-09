@@ -157,7 +157,7 @@ function potongGambar(fail, nisbah, lebar, kualiti) {
 /** Gambar produk, atau ilustrasi ganti jika tiada gambar */
 function gambarProduk(p, kelas) {
   if (p.gambar) return '<img class="' + (kelas || '') + '" src="' + esc(p.gambar) + '" alt="' + esc(p.nama) + '" loading="lazy">';
-  const warna = ['#8a4b2a', '#3f6b3a', '#a06a24', '#7a2f2f', '#5b3420', '#2d5229'];
+  const warna = ['#1d6a3e', '#2e5a40', '#a06a24', '#14502d', '#17402a', '#3d7a52'];
   let h = 0; for (const c of String(p.nama)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return '<div class="ganti ' + (kelas || '') + '" style="--w:' + warna[h % warna.length] + '" role="img" aria-label="' + esc(p.nama) + '"><span>' +
     esc(String(p.nama).trim().charAt(0).toUpperCase()) + '</span></div>';
